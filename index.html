@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Frigo</title>
+<!-- Ajout à l'écran d'accueil : ouverture en mode appli plein écran, icône et nom. -->
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Frigo">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Righteous&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --bg:#FFFFFF;
+    --card:#F7F7FA;
+    --ink:#15151E;
+    --ink-soft:rgba(21,21,30,0.62);
+    --blue:#0090D9;
+    --green:#1FA24A;
+    --pink:#E8207E;
+    --red:#E8291F;
+    --yellow:#D9A400;
+    --line:rgba(21,21,30,0.14);
+    --danger:#E8291F;
+    font-family:'Inter',system-ui,sans-serif;
+  }
+
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);}
+
+  body{
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding-bottom:40px;
+    background-image:
+      linear-gradient(rgba(21,21,30,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(21,21,30,0.05) 1px, transparent 1px);
+    background-size:28px 28px;
+  }
+
+  #app{
+    width:100%;
+    max-width:480px;
+    min-height:100vh;
+    background:var(--bg);
+    position:relative;
+  }
+
+  header{
+    position:sticky;
+    top:0;
+    z-index:20;
+    background:var(--bg);
+    padding:24px 22px 12px 22px;
+  }
+
+  .fridge-seam{
+    height:4px;
+    background:linear-gradient(90deg, var(--blue), var(--green) 25%, var(--yellow) 50%, var(--red) 75%, var(--pink) 100%);
+  }
+
+  h1{
+    font-family:'Righteous',cursive;
+    font-weight:400;
+    font-size:32px;
+    margin:0;
+    letter-spacing:0.02em;
+    background:linear-gradient(90deg, var(--blue), var(--green) 30%, var(--yellow) 55%, var(--red) 78%, var(--pink) 100%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    -webkit-text-fill-color:transparent;
+    color:var(--pink);
+  }
+
+  .sub{
+    font-size:13px;
+    color:var(--ink-soft);
+    margin:6px 0 16px 0;
+    font-weight:600;
+    letter-spacing:0.02em;
+  }
+
+  nav.tabs{
+    display:flex;
+    gap:2px;
+    margin-top:4px;
+  }
+
+  nav.tabs button{
+    flex:1;
+    background:none;
+    border:none;
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:12.5px;
+    padding:8px 2px 10px 2px;
+    color:var(--ink-soft);
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    position:relative;
+    white-space:nowrap;
+  }
+
+  nav.tabs button.active{
+    color:var(--ink);
+    border-bottom-color:var(--red);
+  }
+
+  nav.tabs .count{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    background:var(--blue);
+    color:#fff;
+    border-radius:20px;
+    padding:1px 6px;
+    margin-left:4px;
+  }
+
+  main{padding:22px 18px 90px 18px;}
+
+  section{display:none;}
+  section.active{display:block;}
+
+  /* --- Recettes tab --- */
+
+  .suggest-row{display:flex;gap:8px;}
+
+  input[type="text"], textarea{
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    padding:10px 12px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    background:#fff;
+    color:var(--ink);
+    width:100%;
+  }
+
+  input[type="text"]::placeholder, textarea::placeholder{color:rgba(21,21,30,0.35);}
+
+  textarea{resize:vertical;min-height:64px;}
+
+  button{
+    font-family:'Inter',sans-serif;
+    cursor:pointer;
+  }
+
+  .btn{
+    border:none;
+    border-radius:10px;
+    padding:10px 14px;
+    font-weight:700;
+    font-size:14px;
+    white-space:nowrap;
+  }
+
+  .btn-primary{background:var(--red);color:#fff;box-shadow:0 4px 12px -4px rgba(232,41,31,0.55);}
+  .btn-primary:disabled{background:#E7C4C1;box-shadow:none;cursor:default;}
+  .btn-ghost{background:transparent;color:var(--blue);border:1px solid var(--line);}
+  .btn-ghost.cat-active{background:var(--green);color:#fff;border-color:var(--green);}
+
+  .dessert-badge{
+    display:inline-block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+    color:#7A5F00;
+    background:rgba(217,164,0,0.14);
+    border:1px solid var(--yellow);
+    border-radius:20px;
+    padding:1px 7px;
+    margin-left:6px;
+    vertical-align:middle;
+  }
+
+  .entree-badge{
+    display:inline-block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+    color:var(--green);
+    background:rgba(31,162,74,0.1);
+    border:1px solid var(--green);
+    border-radius:20px;
+    padding:1px 7px;
+    margin-left:6px;
+    vertical-align:middle;
+  }
+
+  .time-badge{
+    display:inline-block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    color:var(--blue);
+    border:1px solid var(--blue);
+    border-radius:20px;
+    padding:1px 7px;
+    margin-left:6px;
+    vertical-align:middle;
+  }
+
+  .steps-toggle{
+    background:none;
+    border:none;
+    color:var(--pink);
+    font-family:'Inter',sans-serif;
+    font-size:12px;
+    font-weight:700;
+    text-decoration:underline;
+    padding:6px 0 0 0;
+    cursor:pointer;
+  }
+
+  .steps-list{
+    margin:8px 0 0 0;
+    padding-left:18px;
+    font-size:12.5px;
+    color:var(--ink);
+    line-height:1.6;
+  }
+
+  .steps-list li{margin-bottom:2px;}
+
+  .section-title{
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--pink);
+    margin:4px 0 12px 0;
+  }
+
+  .add-recipe{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:16px;
+    margin-bottom:18px;
+    box-shadow:0 6px 16px -8px rgba(21,21,30,0.18);
+  }
+
+  .add-recipe input, .add-recipe textarea{margin-bottom:8px;}
+  .add-recipe .hint{font-size:12px;color:var(--ink-soft);margin-bottom:8px;}
+
+  .cat-filter-row{
+    display:flex;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:3px;
+    gap:2px;
+    margin-bottom:12px;
+  }
+
+  .cat-filter-btn{
+    flex:1;
+    background:none;
+    border:none;
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:12.5px;
+    padding:8px 4px;
+    border-radius:8px;
+    color:var(--ink-soft);
+    cursor:pointer;
+  }
+
+  .cat-filter-btn.active{
+    background:var(--blue);
+    color:#fff;
+  }
+
+  .tag-picker{display:flex;flex-wrap:wrap;}
+
+  .day-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:10px 0;
+    border-bottom:1px dashed var(--line);
+  }
+
+  .day-row:last-child{border-bottom:none;}
+
+  .day-check{
+    flex-shrink:0;
+    width:22px;height:22px;
+    border-radius:6px;
+    border:2px solid var(--green);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    background:#fff;
+  }
+
+  .day-check.checked{background:var(--green);}
+  .day-check svg{display:none;width:13px;height:13px;stroke:#fff;}
+  .day-check.checked svg{display:block;}
+
+  .day-recipe-name{
+    flex:1;
+    font-size:13.5px;
+    color:var(--ink);
+    min-width:0;
+    word-break:break-word;
+  }
+
+  .day-recipe-name.done{
+    text-decoration:line-through;
+    color:var(--ink-soft);
+  }
+
+  .day-change{
+    flex-shrink:0;
+    background:none;
+    border:none;
+    color:var(--pink);
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:11.5px;
+    text-decoration:underline;
+    cursor:pointer;
+    padding:0;
+  }
+
+  .tag-chip{
+    display:inline-block;
+    background:transparent;
+    border:1px solid var(--ink-soft);
+    color:var(--ink-soft);
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:12px;
+    padding:5px 10px;
+    border-radius:20px;
+    margin:0 6px 6px 0;
+    cursor:pointer;
+  }
+
+  .tag-chip.active{
+    background:var(--pink);
+    border-color:var(--pink);
+    color:#fff;
+  }
+
+  .recipe-card{
+    position:relative;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:16px 14px 12px 14px;
+    margin:10px 0 14px 0;
+    display:flex;
+    gap:12px;
+    align-items:flex-start;
+    box-shadow:0 6px 16px -8px rgba(21,21,30,0.2);
+  }
+
+  .recipe-card::before{
+    content:"";
+    position:absolute;
+    top:-6px; left:50%;
+    transform:translateX(-50%);
+    width:12px;height:12px;
+    border-radius:50%;
+    background:var(--blue);
+    box-shadow:0 2px 4px rgba(21,21,30,0.35);
+  }
+
+  .recipe-card:nth-child(5n+2)::before{ background:var(--green); }
+  .recipe-card:nth-child(5n+3)::before{ background:var(--yellow); }
+  .recipe-card:nth-child(5n+4)::before{ background:var(--red); }
+  .recipe-card:nth-child(5n)::before{ background:var(--pink); }
+
+  .recipe-check{
+    flex-shrink:0;
+    width:24px;height:24px;
+    border-radius:6px;
+    border:2px solid var(--red);
+    margin-top:2px;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    background:#fff;
+  }
+
+  .recipe-check.checked{background:var(--red);}
+  .recipe-check svg{display:none;width:14px;height:14px;stroke:#fff;}
+  .recipe-check.checked svg{display:block;}
+
+  .recipe-body{flex:1;min-width:0;}
+
+  .recipe-body h3{
+    font-family:'Righteous',cursive;
+    font-weight:400;
+    font-size:16px;
+    margin:0 0 4px 0;
+    color:var(--ink);
+  }
+
+  .recipe-body .ing{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+    line-height:1.6;
+    word-break:break-word;
+  }
+
+  .recipe-del{
+    flex-shrink:0;
+    background:none;border:none;
+    color:var(--ink-soft);
+    font-size:18px;
+    line-height:1;
+    padding:2px 4px;
+    cursor:pointer;
+  }
+
+  .empty{
+    text-align:center;
+    color:var(--ink-soft);
+    font-size:14px;
+    padding:30px 10px;
+  }
+
+  /* --- Courses tab --- */
+
+  .receipt{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:12px;
+    box-shadow:0 6px 16px -8px rgba(21,21,30,0.2);
+    position:relative;
+    padding:18px 16px 16px 16px;
+    margin-top:6px;
+    font-family:'IBM Plex Mono',monospace;
+  }
+
+  .receipt::before{
+    content:"";
+    position:absolute;
+    top:-6px; left:50%;
+    transform:translateX(-50%);
+    width:12px;height:12px;
+    border-radius:50%;
+    background:var(--green);
+    box-shadow:0 2px 4px rgba(21,21,30,0.35);
+  }
+
+  .receipt-top-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:2px;
+  }
+
+  .receipt-title{
+    font-family:'Righteous',cursive;
+    font-weight:400;
+    font-size:16px;
+    color:var(--ink);
+  }
+
+  .clear-btn{
+    background:none;
+    border:none;
+    color:var(--red);
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:12px;
+    text-decoration:underline;
+    cursor:pointer;
+    padding:0;
+  }
+
+  .receipt-sub{
+    text-align:left;
+    font-size:11px;
+    color:var(--ink-soft);
+    margin-bottom:14px;
+    border-bottom:1px dashed var(--line);
+    padding-bottom:12px;
+  }
+
+  .aisle-heading{
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color:var(--pink);
+    margin:14px 0 4px 0;
+  }
+
+  .aisle-heading:first-child{margin-top:0;}
+
+  .list-item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:8px 0;
+    border-bottom:1px dashed var(--line);
+    font-size:14px;
+  }
+
+  .list-item:last-child{border-bottom:none;}
+
+  .item-check{
+    flex-shrink:0;
+    width:20px;height:20px;
+    border-radius:4px;
+    border:2px solid var(--green);
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    background:#fff;
+  }
+
+  .item-check.checked{background:var(--green);border-color:var(--green);}
+  .item-check svg{display:none;width:12px;height:12px;stroke:#fff;}
+  .item-check.checked svg{display:block;}
+
+  .item-label{flex:1;color:var(--ink);}
+  .item-label.checked{text-decoration:line-through;color:var(--ink-soft);}
+
+  .item-src{
+    font-size:10px;
+    color:var(--ink-soft);
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+  }
+
+  .item-del{
+    background:none;border:none;color:var(--ink-soft);
+    font-size:15px;cursor:pointer;padding:2px;
+  }
+
+  .add-item-row{
+    display:flex;gap:8px;margin-top:14px;
+    border-top:1px dashed var(--line);
+    padding-top:14px;
+  }
+
+  .add-item-row input{font-family:'IBM Plex Mono',monospace;font-size:13px;}
+
+  .footer-row{
+    display:flex;
+    justify-content:flex-end;
+    align-items:center;
+    margin-top:14px;
+  }
+
+  .footer-row .status{
+    font-size:12px;
+    color:var(--ink-soft);
+  }
+
+  .toast{
+    position:fixed;
+    bottom:18px;left:50%;
+    transform:translateX(-50%);
+    background:var(--ink);
+    color:#fff;
+    padding:10px 16px;
+    border-radius:8px;
+    font-size:13px;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .2s ease;
+    z-index:50;
+    max-width:90%;
+    text-align:center;
+    box-shadow:0 6px 16px -4px rgba(21,21,30,0.4);
+  }
+
+  .toast.show{opacity:1;}
+
+  .spinner{
+    display:inline-block;
+    width:14px;height:14px;
+    border:2px solid rgba(255,255,255,0.4);
+    border-top-color:#fff;
+    border-radius:50%;
+    animation:spin .7s linear infinite;
+    vertical-align:middle;
+    margin-right:6px;
+  }
+
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  @media (prefers-reduced-motion: reduce){
+    .spinner{animation:none;}
+    .toast{transition:none;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <h1>Frigo</h1>
+    <div class="sub">des repas, une liste, point barre.</div>
+    <nav class="tabs">
+      <button id="tab-btn-idees" class="active" onclick="setTab('idees')">
+        Idées <span class="count" id="recipe-count">0</span>
+      </button>
+      <button id="tab-btn-semaine" onclick="setTab('semaine')">
+        Semaine
+      </button>
+      <button id="tab-btn-ajouter" onclick="setTab('ajouter')">
+        Ajouter
+      </button>
+      <button id="tab-btn-courses" onclick="setTab('courses')">
+        Courses <span class="count" id="list-count">0</span>
+      </button>
+    </nav>
+  </header>
+  <div class="fridge-seam"></div>
+
+  <main>
+
+    <section id="section-idees" class="active">
+
+      <div class="section-title">Ma bibliothèque</div>
+      <div class="cat-filter-row">
+        <button class="cat-filter-btn" id="cat-filter-entree" onclick="setCategoryFilter('entree')">Entrée</button>
+        <button class="cat-filter-btn" id="cat-filter-plat" onclick="setCategoryFilter('plat')">Plat</button>
+        <button class="cat-filter-btn" id="cat-filter-dessert" onclick="setCategoryFilter('dessert')">Dessert</button>
+      </div>
+      <div class="tag-picker" id="tag-filter-picker" style="margin-bottom:12px;"></div>
+      <input type="text" id="recipe-filter" placeholder="filtrer par ingrédient (ex : poulet, riz...)" oninput="onRecipeFilterInput(this.value)" style="margin-bottom:12px;">
+      <div id="recipe-list"></div>
+
+    </section>
+
+    <section id="section-semaine">
+
+      <div class="section-title">Repas de la semaine</div>
+      <div id="week-plan-list"></div>
+      <div class="footer-row" style="justify-content:flex-start;margin-top:14px;">
+        <button class="clear-btn" onclick="resetWeek()">Vider la semaine</button>
+      </div>
+
+    </section>
+
+    <section id="section-ajouter">
+
+      <div class="section-title">Ajouter une recette</div>
+      <div class="add-recipe">
+        <input type="text" id="new-recipe-name" placeholder="Nom du repas">
+        <textarea id="new-recipe-ing" placeholder="Ingrédients, un par ligne (ou séparés par des virgules)"></textarea>
+        <input type="text" id="new-recipe-time" placeholder="Temps de préparation, ex : 15 min (facultatif)">
+        <textarea id="new-recipe-steps" placeholder="Les grandes étapes, une par ligne (facultatif)"></textarea>
+        <div class="suggest-row" style="margin-bottom:8px;">
+          <button class="btn btn-ghost" id="add-cat-entree" onclick="setAddCategory('entree')" style="flex:1;">Entrée</button>
+          <button class="btn btn-ghost" id="add-cat-plat" onclick="setAddCategory('plat')" style="flex:1;">Plat</button>
+          <button class="btn btn-ghost" id="add-cat-dessert" onclick="setAddCategory('dessert')" style="flex:1;">Dessert</button>
+        </div>
+        <div class="hint">Tags (facultatif)</div>
+        <div class="tag-picker" id="add-tag-picker" style="margin-bottom:10px;"></div>
+        <div class="hint">Pas besoin de quantités, juste ce qu'il faut acheter.</div>
+        <button class="btn btn-primary" onclick="addRecipeManual()">Ajouter à mes recettes</button>
+      </div>
+
+    </section>
+
+    <section id="section-courses">
+
+      <div class="receipt">
+        <div class="receipt-top-row">
+          <div class="receipt-title">Liste de courses</div>
+          <button class="clear-btn" onclick="clearShoppingList()">Vider</button>
+        </div>
+        <div class="receipt-sub" id="receipt-sub">rien pour l'instant</div>
+        <div id="list-items"></div>
+
+        <div class="add-item-row">
+          <input type="text" id="new-item-input" placeholder="ajouter un article...">
+          <button class="btn btn-ghost" onclick="addExtraItem()">+</button>
+        </div>
+      </div>
+
+      <div class="footer-row">
+        <span class="status" id="footer-status"></span>
+      </div>
+
+    </section>
+
+  </main>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Firebase (stockage partagé temps réel). SDK "compat" pour garder les onclick inline.
+     Chargé depuis le CDN gstatic — seule dépendance externe en plus de Google Fonts,
+     indispensable pour partager la liste entre les deux téléphones. -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  // ============================================================
+  //  CONFIG FIREBASE — à remplir par Clément (voir guide)
+  //  Une apiKey Firebase n'est PAS un secret : elle peut rester
+  //  en clair dans le fichier public. La protection se fait par
+  //  les règles de sécurité Firestore, pas par cette clé.
+  //  Tant que ce bloc est vide, l'appli retombe sur le stockage
+  //  local (window.storage dans Claude, sinon localStorage) et
+  //  fonctionne exactement comme avant, sans partage.
+  // ============================================================
+  const firebaseConfig = {
+    apiKey: "AIzaSyCLCPCMB2C0bwPMVH2_AjJoVbvjEmqnsxo",
+    authDomain: "frigo-b8056.firebaseapp.com",
+    projectId: "frigo-b8056",
+    storageBucket: "frigo-b8056.firebasestorage.app",
+    messagingSenderId: "870121296199",
+    appId: "1:870121296199:web:90c49237fdebcbee7c3c62"
+  };
+  // Document unique partagé par les deux téléphones du foyer.
+  const HOUSEHOLD_ID = 'maison';
+</script>
+<script>
+  // ---------- state ----------
+  let recipes = [];              // [{id, name, ingredients:[...], category, prepTime, steps:[...], selected:bool}]
+  let appliedBatches = [];       // ids des lots de recettes déjà intégrés
+  let currentList = { extraItems: [], checked: {}, excluded: {} };
+  // extraItems : articles ajoutés à la main, hors recette
+  // checked : { "riz": true, ... } articles déjà pris, par clé texte
+  // excluded : ingrédients d'une recette qu'on ne veut pas sur la liste cette semaine
+
+  let addCategory = 'plat';
+  let recipeFilter = '';
+  let categoryFilter = 'plat';
+
+  let weekPlan = []; // [{recipeId, done}, ...] — construite depuis les cases cochées dans Idées
+
+  function renderWeekPlan(){
+    const box = document.getElementById('week-plan-list');
+    if(!box) return;
+    if(weekPlan.length === 0){
+      box.innerHTML = '<div class="empty">Coche des recettes dans Idées pour construire ta semaine.</div>';
+      return;
+    }
+    box.innerHTML = weekPlan.map(entry=>{
+      const r = recipes.find(x=>x.id===entry.recipeId);
+      if(!r) return '';
+      return `
+        <div class="day-row">
+          <div class="day-check ${entry.done?'checked':''}" onclick="toggleWeekPlanDone('${entry.recipeId}')">${checkSvg()}</div>
+          <div class="day-recipe-name ${entry.done?'done':''}">${escapeHtml(r.name)}</div>
+          <button class="day-change" onclick="removeWeekPlanEntry('${entry.recipeId}')">retirer</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function addToWeekPlan(recipeId){
+    if(!weekPlan.some(e=>e.recipeId===recipeId)){
+      weekPlan.push({ recipeId, done:false });
+      saveWeekPlan();
+      renderWeekPlan();
+    }
+  }
+
+  function removeFromWeekPlanByRecipeId(recipeId){
+    weekPlan = weekPlan.filter(e=>e.recipeId!==recipeId);
+    saveWeekPlan();
+    renderWeekPlan();
+  }
+
+  function removeWeekPlanEntry(recipeId){
+    removeFromWeekPlanByRecipeId(recipeId);
+    const r = recipes.find(x=>x.id===recipeId);
+    if(r && r.selected){ r.selected = false; saveRecipes(); renderRecipes(); renderList(); }
+  }
+
+  function toggleWeekPlanDone(recipeId){
+    const entry = weekPlan.find(e=>e.recipeId===recipeId);
+    if(!entry) return;
+    entry.done = !entry.done;
+    saveWeekPlan();
+    renderWeekPlan();
+    if(weekPlan.length>0 && weekPlan.every(e=>e.done)){
+      resetWeek();
+    }
+  }
+
+  async function saveWeekPlan(){
+    try{
+      await storageSetWithRetry(STORAGE_KEY_WEEKPLAN, JSON.stringify(weekPlan));
+    }catch(e){ console.error('save weekplan failed', e); }
+  }
+
+
+  const knownTags = ['rapide','sain','frais','fat','lolo'];
+  let addTags = [];
+  let tagFilter = [];
+
+  function renderAddTagPicker(){
+    const box = document.getElementById('add-tag-picker');
+    box.innerHTML = knownTags.map(t => `<button type="button" class="tag-chip ${addTags.includes(t)?'active':''}" onclick="toggleAddTag('${t}')">${escapeHtml(t)}</button>`).join('');
+  }
+
+  function toggleAddTag(t){
+    if(addTags.includes(t)){ addTags = addTags.filter(x=>x!==t); }
+    else{ addTags.push(t); }
+    renderAddTagPicker();
+  }
+
+  function renderTagFilterPicker(){
+    const box = document.getElementById('tag-filter-picker');
+    box.innerHTML = knownTags.map(t => `<button type="button" class="tag-chip ${tagFilter.includes(t)?'active':''}" onclick="toggleTagFilter('${t}')">${escapeHtml(t)}</button>`).join('');
+  }
+
+  function toggleTagFilter(t){
+    if(tagFilter.includes(t)){ tagFilter = tagFilter.filter(x=>x!==t); }
+    else{ tagFilter.push(t); }
+    renderTagFilterPicker();
+    renderRecipes();
+  }
+
+  function setAddCategory(cat){
+    addCategory = cat;
+    ['entree','plat','dessert'].forEach(c=>{
+      document.getElementById('add-cat-'+c).classList.toggle('cat-active', cat===c);
+    });
+  }
+
+  function setCategoryFilter(cat){
+    categoryFilter = cat;
+    ['entree','plat','dessert'].forEach(c=>{
+      document.getElementById('cat-filter-'+c).classList.toggle('active', cat===c);
+    });
+    renderRecipes();
+  }
+
+
+  const STORAGE_KEY_RECIPES = 'frigo-recipes';
+  const STORAGE_KEY_LIST = 'frigo-current-list';
+  const STORAGE_KEY_BATCHES = 'frigo-applied-batches';
+  const STORAGE_KEY_WEEKPLAN = 'frigo-week-plan';
+
+  function checkKey(text){ return text.trim().toLowerCase(); }
+
+  function uid(){ return Math.random().toString(36).slice(2,10); }
+
+  function showToast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(showToast._h);
+    showToast._h = setTimeout(()=>t.classList.remove('show'), 2200);
+  }
+
+  // ---------- storage ----------
+  // Adaptateur "drop-in" : même API que window.storage (get -> {value}, set(key,value)),
+  // avec 3 backends possibles, choisis automatiquement au démarrage :
+  //   - 'firebase' : Firestore partagé + temps réel (si firebaseConfig est rempli)
+  //   - 'claude'   : window.storage (environnement Claude, comportement historique)
+  //   - 'local'    : localStorage (repli, ex. fichier ouvert directement)
+  const FIELD_MAP = {
+    'frigo-recipes': 'recipes',
+    'frigo-current-list': 'currentList',
+    'frigo-week-plan': 'weekPlan'
+    // 'frigo-applied-batches' : plus utilisé (ancienne migration), absent = rien à migrer
+  };
+
+  const STORAGE_BACKEND = (() => {
+    if(firebaseConfig && firebaseConfig.apiKey){ return 'firebase'; }
+    if(typeof window !== 'undefined' && window.storage && typeof window.storage.get === 'function'){ return 'claude'; }
+    return 'local';
+  })();
+
+  let _householdRef = null;   // référence au document Firestore partagé
+  let _lastSnap = {};         // dernier état connu du document { recipes, currentList, weekPlan }
+  let _bootstrapping = false; // vrai pendant loadAll pour ignorer nos propres échos temps réel
+
+  const Store = {
+    async get(key){
+      if(STORAGE_BACKEND === 'firebase'){
+        const field = FIELD_MAP[key] || key;
+        const v = _lastSnap ? _lastSnap[field] : undefined;
+        return (v !== undefined && v !== null) ? { value: v } : null;
+      }
+      if(STORAGE_BACKEND === 'claude'){ return await window.storage.get(key); }
+      const v = localStorage.getItem(key);
+      return v != null ? { value: v } : null;
+    },
+    async set(key, value){
+      if(STORAGE_BACKEND === 'firebase'){
+        const field = FIELD_MAP[key] || key;
+        _lastSnap[field] = value;
+        await _householdRef.set(
+          { [field]: value, updatedAt: firebase.firestore.FieldValue.serverTimestamp() },
+          { merge: true }
+        );
+        return true;
+      }
+      if(STORAGE_BACKEND === 'claude'){ await window.storage.set(key, value); return true; }
+      localStorage.setItem(key, value);
+      return true;
+    }
+  };
+
+  async function storageSetWithRetry(key, value, attempts=3){
+    for(let i=0;i<attempts;i++){
+      try{
+        await Store.set(key, value);
+        return true;
+      }catch(e){
+        if(i === attempts-1){ throw e; }
+        await new Promise(res=>setTimeout(res, 500 * (i+1)));
+      }
+    }
+  }
+
+  // Initialise Firebase et l'écoute temps réel. Appelée une fois avant loadAll.
+  async function initStorage(){
+    if(STORAGE_BACKEND !== 'firebase') return;
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    // Cache hors-ligne : l'appli reste utilisable sans réseau et resynchronise ensuite.
+    try{ await db.enablePersistence({ synchronizeTabs: true }); }catch(e){ /* multi-onglets ou navigateur non supporté : tant pis */ }
+    _householdRef = db.collection('menages').doc(HOUSEHOLD_ID);
+
+    // Lecture initiale (depuis le cache si hors-ligne, sinon le serveur).
+    try{
+      const snap = await _householdRef.get();
+      _lastSnap = snap.exists ? (snap.data() || {}) : {};
+    }catch(e){ _lastSnap = {}; }
+
+    // Temps réel : chaque changement (nous ou l'autre téléphone) met à jour l'écran.
+    _householdRef.onSnapshot(
+      s => {
+        _lastSnap = s.data() || {};
+        if(!_bootstrapping){ applyRemoteState(_lastSnap); }
+      },
+      err => console.error('Firestore onSnapshot', err)
+    );
+  }
+
+  // Applique un état reçu du serveur en mémoire + réaffiche, SANS relancer les lots
+  // ni réécrire dans Firestore (évite toute boucle). Le système seedBatches ne tourne
+  // qu'une fois au démarrage dans loadAll.
+  function applyRemoteState(data){
+    if(!data) return;
+    try{
+      if(data.recipes){
+        const parsed = JSON.parse(data.recipes);
+        if(parsed && typeof parsed === 'object' && !Array.isArray(parsed)){
+          if(Array.isArray(parsed.recipes)) recipes = parsed.recipes;
+          if(Array.isArray(parsed.appliedBatches)) appliedBatches = parsed.appliedBatches;
+        }else if(Array.isArray(parsed)){
+          recipes = parsed;
+        }
+      }
+    }catch(e){ /* champ illisible : on garde l'état courant */ }
+    try{
+      if(data.currentList){
+        const p = JSON.parse(data.currentList);
+        currentList = { extraItems: p.extraItems || [], checked: p.checked || {}, excluded: p.excluded || {} };
+      }
+    }catch(e){}
+    try{
+      if(data.weekPlan){
+        const p = JSON.parse(data.weekPlan);
+        weekPlan = Array.isArray(p) ? p : weekPlan;
+      }
+    }catch(e){}
+    renderRecipes();
+    renderList();
+    renderWeekPlan();
+  }
+
+  async function saveRecipes(){
+    try{
+      await storageSetWithRetry(STORAGE_KEY_RECIPES, JSON.stringify({ recipes, appliedBatches }));
+    }catch(e){ console.error('save recipes failed', e); showToast("Sauvegarde impossible pour l'instant, ça reste en mémoire pour cette session."); }
+  }
+
+  async function saveList(){
+    try{
+      await storageSetWithRetry(STORAGE_KEY_LIST, JSON.stringify(currentList));
+    }catch(e){ console.error('save list failed', e); }
+  }
+
+  // Lots de recettes trouvées par Claude. Chaque lot a un id unique : à l'ouverture,
+  // seuls les lots pas encore appliqués sont ajoutés à la bibliothèque. Un lot déjà
+  // appliqué ne revient jamais, même si une recette en a été supprimée depuis.
+  const seedBatches = [
+    { id: 'batch-1', recipes: [
+      { name: "Omelette poivron tomate", ingredients: ["œufs","poivron","tomate","oignon","huile d'olive","sel","poivre"] },
+      { name: "Saumon brocolis citron", ingredients: ["filet de saumon","brocolis","citron","ail","huile d'olive"] },
+      { name: "Salade pois chiches feta", ingredients: ["pois chiches","concombre","tomate","feta","citron","huile d'olive"] },
+      { name: "Wrap poulet crudités", ingredients: ["tortilla","poulet cuit","salade","tomate","yaourt nature","moutarde"] },
+      { name: "Pâtes courgette parmesan", ingredients: ["pâtes complètes","courgette","ail","parmesan","huile d'olive"] },
+      { name: "Bowl riz thon avocat", ingredients: ["riz","thon","avocat","edamame","sauce soja","graines de sésame"] },
+      { name: "Soupe miso tofu", ingredients: ["pâte miso","tofu","algues wakame","champignons","oignon nouveau"] },
+      { name: "Œufs brouillés avocat toast", ingredients: ["pain complet","œufs","avocat","citron"] },
+      { name: "Poêlée dinde curry", ingredients: ["escalope de dinde","courgette","poivron","oignon","curry"] },
+      { name: "Tartine houmous crudités", ingredients: ["pain complet","houmous","carotte","concombre","radis"] }
+    ]},
+    { id: 'batch-2', recipes: [
+      { name: "Curry de lentilles corail", ingredients: ["lentilles corail","lait de coco","curry","oignon","ail","gingembre","épinards"] },
+      { name: "Poke bowl crevettes mangue", ingredients: ["riz","crevettes cuites","mangue","edamame","concombre","sauce soja","graines de sésame"] },
+      { name: "Salade quinoa feta menthe", ingredients: ["quinoa","feta","menthe","tomate cerise","concombre","citron","huile d'olive"] },
+      { name: "Poulet rôti express citron romarin", ingredients: ["blanc de poulet","citron","romarin","ail","huile d'olive"] },
+      { name: "Soupe de courgettes rapide", ingredients: ["courgette","oignon","bouillon de légumes","crème fraîche légère","ciboulette"] },
+      { name: "Bowl de riz sauté aux légumes", ingredients: ["riz","carotte","brocolis","œuf","sauce soja","gingembre"] },
+      { name: "Sandwich thon avocat", ingredients: ["pain complet","thon","avocat","citron","salade"] },
+      { name: "Poêlée de crevettes à l'ail", ingredients: ["crevettes","ail","persil","citron","huile d'olive"] }
+    ]},
+    { id: 'batch-3',
+      remove: [
+        "Saumon brocolis citron",
+        "Wrap poulet crudités",
+        "Pâtes courgette parmesan",
+        "Bowl riz thon avocat",
+        "Œufs brouillés avocat toast",
+        "Poke bowl crevettes mangue",
+        "Bowl de riz sauté aux légumes",
+        "Sandwich thon avocat"
+      ],
+      recipes: [
+        { name: "Poêlée de poulet champignons", ingredients: ["blanc de poulet","champignons de Paris","ail","persil","huile d'olive"], category:"plat" },
+        { name: "Cabillaud vapeur haricots verts", ingredients: ["filet de cabillaud","haricots verts","citron","ail","huile d'olive"], category:"plat" },
+        { name: "Salade lentilles vertes chèvre", ingredients: ["lentilles vertes","fromage de chèvre","tomate cerise","oignon rouge","vinaigre balsamique"], category:"plat" },
+        { name: "Chili con carne rapide", ingredients: ["viande hachée maigre","haricots rouges","tomates concassées","oignon","cumin","paprika"], category:"plat" },
+        { name: "Omelette champignons fines herbes", ingredients: ["œufs","champignons de Paris","persil","ciboulette","huile d'olive"], category:"plat" },
+        { name: "Papillote poisson blanc courgette", ingredients: ["filet de poisson blanc","courgette","tomate","citron","thym"], category:"plat" },
+        { name: "Poêlée dinde poivrons", ingredients: ["escalope de dinde","poivron","oignon","ail","paprika"], category:"plat" },
+        { name: "Salade haricots verts thon œuf", ingredients: ["haricots verts","thon","œuf","tomate","moutarde","vinaigre"], category:"plat" },
+        { name: "Soupe de tomates maison", ingredients: ["tomates","oignon","ail","basilic","bouillon de légumes"], category:"plat" },
+        { name: "Crevettes sautées gingembre", ingredients: ["crevettes","poivron","gingembre","ail","sauce soja"], category:"plat" },
+        { name: "Yaourt grec fruits rouges", ingredients: ["yaourt grec","fruits rouges","miel"], category:"dessert" },
+        { name: "Skyr miel cannelle", ingredients: ["skyr","miel","cannelle"], category:"dessert" },
+        { name: "Compote pomme maison", ingredients: ["pommes","cannelle"], category:"dessert" },
+        { name: "Fromage blanc fruits de saison", ingredients: ["fromage blanc","fruit de saison au choix"], category:"dessert" },
+        { name: "Salade de fruits frais", ingredients: ["fruits frais au choix","citron","menthe"], category:"dessert" }
+      ]
+    },
+    { id: 'batch-4',
+      // patch : ajoute temps de préparation et étapes aux recettes déjà en bibliothèque,
+      // sans jamais recréer une recette supprimée entre-temps
+      patch: [
+        { name: "Omelette poivron tomate", prepTime: "10 min", steps: ["Battre les œufs avec sel et poivre.","Faire revenir poivron et oignon dans l'huile.","Ajouter la tomate coupée, cuire 2 min.","Verser les œufs, cuire à feu doux jusqu'à prise."] },
+        { name: "Salade pois chiches feta", prepTime: "10 min", steps: ["Égoutter et rincer les pois chiches.","Couper concombre et tomate en dés.","Émietter la feta par-dessus.","Assaisonner avec citron et huile d'olive."] },
+        { name: "Soupe miso tofu", prepTime: "10 min", steps: ["Faire chauffer l'eau avec les champignons émincés.","Diluer la pâte miso dans un peu de bouillon chaud, hors du feu.","Ajouter le tofu en dés et les algues.","Parsemer d'oignon nouveau avant de servir."] },
+        { name: "Poêlée dinde curry", prepTime: "15 min", steps: ["Couper la dinde et les légumes en morceaux.","Faire revenir l'oignon puis la dinde.","Ajouter courgette et poivron, cuire 8 min.","Saupoudrer de curry en fin de cuisson."] },
+        { name: "Tartine houmous crudités", prepTime: "5 min", steps: ["Tartiner le pain de houmous.","Couper carotte et concombre en bâtonnets.","Disposer les crudités sur la tartine."] },
+        { name: "Curry de lentilles corail", prepTime: "20 min", steps: ["Faire revenir oignon, ail et gingembre.","Ajouter les lentilles et le curry, mélanger.","Verser le lait de coco, laisser mijoter 15 min.","Ajouter les épinards en fin de cuisson."] },
+        { name: "Salade quinoa feta menthe", prepTime: "15 min", steps: ["Cuire le quinoa selon les indications, laisser refroidir.","Couper tomate cerise et concombre.","Mélanger avec le quinoa et la feta émiettée.","Ajouter menthe ciselée, citron et huile d'olive."] },
+        { name: "Poulet rôti express citron romarin", prepTime: "20 min", steps: ["Assaisonner le poulet avec ail écrasé et romarin.","Arroser de citron et d'huile d'olive.","Cuire à la poêle ou au four jusqu'à cuisson complète."] },
+        { name: "Soupe de courgettes rapide", prepTime: "20 min", steps: ["Faire revenir l'oignon, ajouter les courgettes coupées.","Couvrir de bouillon, cuire 15 min.","Mixer, ajouter un peu de crème fraîche légère.","Parsemer de ciboulette."] },
+        { name: "Poêlée de crevettes à l'ail", prepTime: "8 min", steps: ["Faire chauffer l'huile d'olive avec l'ail.","Ajouter les crevettes, cuire 3 à 4 min.","Parsemer de persil et arroser de citron."] },
+        { name: "Poêlée de poulet champignons", prepTime: "15 min", steps: ["Couper le poulet en morceaux.","Faire dorer le poulet dans l'huile.","Ajouter les champignons et l'ail, cuire 8 min.","Parsemer de persil."] },
+        { name: "Cabillaud vapeur haricots verts", prepTime: "15 min", steps: ["Cuire les haricots verts à la vapeur.","Cuire le cabillaud à la vapeur ou à la poêle avec un filet d'huile.","Arroser de citron et d'ail émincé avant de servir."] },
+        { name: "Salade lentilles vertes chèvre", prepTime: "10 min", steps: ["Égoutter les lentilles cuites.","Couper tomates cerises et oignon rouge.","Émietter le chèvre par-dessus.","Assaisonner au vinaigre balsamique."] },
+        { name: "Chili con carne rapide", prepTime: "25 min", steps: ["Faire revenir l'oignon puis la viande hachée.","Ajouter cumin et paprika, mélanger.","Ajouter tomates concassées et haricots rouges.","Laisser mijoter 15 min."] },
+        { name: "Omelette champignons fines herbes", prepTime: "10 min", steps: ["Faire revenir les champignons émincés dans l'huile.","Battre les œufs avec les herbes ciselées.","Verser sur les champignons, cuire à feu doux."] },
+        { name: "Papillote poisson blanc courgette", prepTime: "20 min", steps: ["Couper la courgette et la tomate en rondelles.","Disposer le poisson sur du papier cuisson avec les légumes.","Ajouter citron, thym et un filet d'huile, fermer la papillote.","Cuire au four 15 min."] },
+        { name: "Poêlée dinde poivrons", prepTime: "15 min", steps: ["Couper la dinde et les poivrons en lanières.","Faire revenir l'oignon puis la dinde.","Ajouter les poivrons, cuire 8 min.","Saupoudrer de paprika."] },
+        { name: "Salade haricots verts thon œuf", prepTime: "12 min", steps: ["Cuire les haricots verts, laisser refroidir.","Couper la tomate, écaler l'œuf dur.","Mélanger avec le thon égoutté.","Assaisonner à la moutarde et au vinaigre."] },
+        { name: "Soupe de tomates maison", prepTime: "20 min", steps: ["Faire revenir oignon et ail.","Ajouter les tomates coupées, couvrir de bouillon.","Laisser mijoter 15 min.","Mixer et ajouter le basilic."] },
+        { name: "Crevettes sautées gingembre", prepTime: "10 min", steps: ["Faire chauffer l'huile avec ail et gingembre.","Ajouter le poivron, cuire 3 min.","Ajouter les crevettes et la sauce soja, cuire 3 à 4 min."] },
+        { name: "Yaourt grec fruits rouges", prepTime: "3 min", steps: ["Verser le yaourt grec dans un bol.","Ajouter les fruits rouges.","Arroser d'un filet de miel."] },
+        { name: "Skyr miel cannelle", prepTime: "2 min", steps: ["Verser le skyr dans un bol.","Ajouter le miel et une pincée de cannelle."] },
+        { name: "Compote pomme maison", prepTime: "15 min", steps: ["Éplucher et couper les pommes.","Cuire à feu doux avec un peu d'eau et la cannelle jusqu'à ce que ça s'écrase facilement.","Mixer ou écraser à la fourchette."] },
+        { name: "Fromage blanc fruits de saison", prepTime: "3 min", steps: ["Verser le fromage blanc dans un bol.","Ajouter le fruit coupé en morceaux."] },
+        { name: "Salade de fruits frais", prepTime: "8 min", steps: ["Couper les fruits en morceaux.","Arroser de jus de citron pour éviter l'oxydation.","Ajouter la menthe ciselée."] }
+      ]
+    },
+    { id: 'batch-5', recipes: [
+      { name: "Rimous", ingredients: ["riz","houmous","tomate","mozzarella","vinaigre balsamique"], category:"plat", prepTime:"15 min", steps: ["Cuire le riz selon les indications.","Couper la tomate et la mozzarella en dés.","Répartir riz, houmous, tomate et mozzarella dans un bol.","Arroser de vinaigre balsamique."] }
+    ]},
+    { id: 'batch-6', recipes: [
+      { name: "Fish and chips", ingredients: ["poisson pané (poissonnerie Hyper U)","frites","citron","sauce tartare"], category:"plat", prepTime:"20 min", steps: ["Préchauffer le four selon les indications du poisson pané.","Cuire le poisson pané et les frites au four en même temps.","Servir avec un filet de citron et la sauce tartare."] }
+    ]},
+    { id: 'batch-7', recipes: [
+      { name: "Hot dog", ingredients: ["pain à hot dog","saucisse hot dog","moutarde","ketchup","oignons frits"], category:"plat", prepTime:"10 min", steps: ["Faire chauffer la saucisse à l'eau ou à la poêle.","Réchauffer le pain quelques secondes.","Garnir de moutarde, ketchup et oignons frits."] }
+    ]},
+    { id: 'batch-8', recipes: [
+      { name: "Riz cantonais", ingredients: ["riz","œufs","jambon","petits pois","oignon","sauce soja"], category:"plat", prepTime:"20 min", steps: ["Cuire le riz, laisser refroidir si possible.","Faire revenir l'oignon et le jambon coupé en dés.","Ajouter les petits pois et le riz, mélanger.","Pousser le riz sur le côté, battre les œufs et les cuire dans la poêle, puis mélanger au riz.","Arroser de sauce soja."] }
+    ]},
+    { id: 'batch-9', recipes: [
+      { name: "Wrap", ingredients: ["poulet pané (supermarché)","tomate","salade","tortilla de maïs","cheddar","ketchup"], category:"plat", prepTime:"15 min", steps: ["Cuire le poulet pané selon les indications du paquet.","Couper la tomate et le poulet en morceaux.","Garnir la tortilla de salade, tomate, poulet, cheddar et ketchup.","Rouler le wrap."] }
+    ]},
+    { id: 'batch-10', recipes: [
+      { name: "Burrito", ingredients: ["riz","viande hachée","cheddar","tomate","tortilla de maïs"], category:"plat", prepTime:"20 min", steps: ["Cuire le riz.","Faire revenir la viande hachée, assaisonner.","Couper la tomate.","Garnir la tortilla de riz, viande, tomate et cheddar, puis rouler."] }
+    ]},
+    { id: 'batch-11',
+      // patch : ajoute des tags aux recettes existantes, par nom
+      patch: [
+        { name: "Omelette poivron tomate", tags: ["rapide","sain","frais"] },
+        { name: "Salade pois chiches feta", tags: ["rapide","sain","frais"] },
+        { name: "Soupe miso tofu", tags: ["rapide","sain"] },
+        { name: "Poêlée dinde curry", tags: ["sain"] },
+        { name: "Tartine houmous crudités", tags: ["rapide","sain","frais"] },
+        { name: "Curry de lentilles corail", tags: ["sain"] },
+        { name: "Salade quinoa feta menthe", tags: ["sain","frais"] },
+        { name: "Poulet rôti express citron romarin", tags: ["sain"] },
+        { name: "Soupe de courgettes rapide", tags: ["sain"] },
+        { name: "Poêlée de crevettes à l'ail", tags: ["rapide","sain","frais"] },
+        { name: "Poêlée de poulet champignons", tags: ["sain"] },
+        { name: "Cabillaud vapeur haricots verts", tags: ["sain","frais"] },
+        { name: "Salade lentilles vertes chèvre", tags: ["rapide","sain","frais"] },
+        { name: "Chili con carne rapide", tags: ["fat"] },
+        { name: "Omelette champignons fines herbes", tags: ["rapide","sain"] },
+        { name: "Papillote poisson blanc courgette", tags: ["sain","frais"] },
+        { name: "Poêlée dinde poivrons", tags: ["sain"] },
+        { name: "Salade haricots verts thon œuf", tags: ["rapide","sain","frais"] },
+        { name: "Soupe de tomates maison", tags: ["sain"] },
+        { name: "Crevettes sautées gingembre", tags: ["rapide","sain","frais"] },
+        { name: "Yaourt grec fruits rouges", tags: ["rapide","sain","frais"] },
+        { name: "Skyr miel cannelle", tags: ["rapide","sain"] },
+        { name: "Compote pomme maison", tags: ["sain","frais"] },
+        { name: "Fromage blanc fruits de saison", tags: ["rapide","sain","frais"] },
+        { name: "Salade de fruits frais", tags: ["rapide","sain","frais"] },
+        { name: "Rimous", tags: ["rapide"] },
+        { name: "Fish and chips", tags: ["fat"] },
+        { name: "Hot dog", tags: ["rapide","fat"] },
+        { name: "Wrap", tags: ["fat"] },
+        { name: "Burrito", tags: ["fat"] }
+      ]
+    },
+    { id: 'batch-12', recipes: [
+      { name: "Pinsa", ingredients: ["pâte à pinsa","sauce tomate","mortadelle","burrata"], category:"plat", prepTime:"20 min", tags:["fat"], steps: ["Étaler la pâte à pinsa.","Étaler la sauce tomate dessus.","Ajouter la mortadelle.","Cuire au four selon les indications de la pâte.","Ajouter la burrata à la sortie du four."] }
+    ]}
+  ];
+
+  async function loadAll(){
+    try{
+      const r = await Store.get(STORAGE_KEY_RECIPES);
+      if(r && r.value){
+        const parsed = JSON.parse(r.value);
+        if(Array.isArray(parsed)){
+          // ancien format : la clé ne contenait qu'un tableau de recettes
+          recipes = parsed;
+        }else if(parsed && typeof parsed === 'object'){
+          recipes = parsed.recipes || [];
+          appliedBatches = parsed.appliedBatches || [];
+        }
+      }
+    }catch(e){ recipes = []; appliedBatches = []; }
+
+    // migration ponctuelle : reprendre un éventuel suivi de lots sauvegardé séparément
+    // avant le passage au format combiné
+    if(appliedBatches.length === 0){
+      try{
+        const b = await Store.get(STORAGE_KEY_BATCHES);
+        if(b && b.value){ appliedBatches = JSON.parse(b.value); }
+      }catch(e){ /* rien à migrer */ }
+    }
+
+    // nettoyage : retire les doublons par nom laissés par le bug précédent,
+    // garde la première occurrence de chaque recette
+    const seenNames = new Set();
+    const deduped = [];
+    let removedDupes = false;
+    recipes.forEach(r => {
+      const key = (r.name || '').trim().toLowerCase();
+      if(seenNames.has(key)){ removedDupes = true; return; }
+      seenNames.add(key);
+      deduped.push(r);
+    });
+    recipes = deduped;
+
+    const pending = seedBatches.filter(batch => !appliedBatches.includes(batch.id));
+    if(pending.length > 0 || removedDupes){
+      pending.forEach(batch => {
+        if(Array.isArray(batch.remove) && batch.remove.length > 0){
+          const toRemove = new Set(batch.remove.map(n => n.trim().toLowerCase()));
+          recipes = recipes.filter(r => !toRemove.has(r.name.trim().toLowerCase()));
+        }
+        if(Array.isArray(batch.patch) && batch.patch.length > 0){
+          batch.patch.forEach(p => {
+            const target = recipes.find(r => r.name.trim().toLowerCase() === p.name.trim().toLowerCase());
+            if(target){
+              if(p.prepTime) target.prepTime = p.prepTime;
+              if(Array.isArray(p.steps)) target.steps = p.steps;
+              if(Array.isArray(p.tags)) target.tags = p.tags;
+            }
+          });
+        }
+        if(Array.isArray(batch.recipes)){
+          batch.recipes.forEach(rec => {
+            const alreadyThere = recipes.some(r => r.name.trim().toLowerCase() === rec.name.trim().toLowerCase());
+            if(!alreadyThere){
+              recipes.push({ id: uid(), name: rec.name, ingredients: rec.ingredients, category: rec.category || 'plat', prepTime: rec.prepTime || '', steps: rec.steps || [], tags: rec.tags || [], selected:false });
+            }
+          });
+        }
+        appliedBatches.push(batch.id);
+      });
+      await saveRecipes();
+    }
+
+    try{
+      const l = await Store.get(STORAGE_KEY_LIST);
+      if(l && l.value){
+        const parsedList = JSON.parse(l.value);
+        currentList = {
+          extraItems: parsedList.extraItems || [],
+          checked: parsedList.checked || {},
+          excluded: parsedList.excluded || {}
+        };
+      }
+    }catch(e){ currentList = { extraItems:[], checked:{}, excluded:{} }; }
+
+    try{
+      const wp = await Store.get(STORAGE_KEY_WEEKPLAN);
+      if(wp && wp.value){
+        const parsedWp = JSON.parse(wp.value);
+        weekPlan = Array.isArray(parsedWp) ? parsedWp : [];
+      }
+    }catch(e){ weekPlan = []; }
+
+    renderRecipes();
+    renderList();
+    renderWeekPlan();
+  }
+
+  // ---------- tabs ----------
+  function setTab(name){
+    ['idees','semaine','ajouter','courses'].forEach(n=>{
+      document.getElementById('section-'+n).classList.toggle('active', n===name);
+      document.getElementById('tab-btn-'+n).classList.toggle('active', n===name);
+    });
+  }
+
+  // ---------- recipes ----------
+  function parseIngredients(raw){
+    return raw.split(/[\n,]/).map(s=>s.trim()).filter(Boolean);
+  }
+
+  function addRecipeManual(){
+    const nameEl = document.getElementById('new-recipe-name');
+    const ingEl = document.getElementById('new-recipe-ing');
+    const timeEl = document.getElementById('new-recipe-time');
+    const stepsEl = document.getElementById('new-recipe-steps');
+    const name = nameEl.value.trim();
+    const ingredients = parseIngredients(ingEl.value);
+    const prepTime = timeEl.value.trim();
+    const steps = stepsEl.value.split('\n').map(s=>s.trim()).filter(Boolean);
+    if(!name || ingredients.length===0){
+      showToast("Il manque un nom ou des ingrédients.");
+      return;
+    }
+    recipes.push({ id: uid(), name, ingredients, category: addCategory, prepTime, steps, tags: [...addTags], selected:false });
+    nameEl.value=''; ingEl.value=''; timeEl.value=''; stepsEl.value='';
+    addTags = [];
+    renderAddTagPicker();
+    saveRecipes();
+    renderRecipes();
+    renderWeekPlan();
+    showToast("Recette ajoutée.");
+  }
+
+  function toggleRecipeSelect(id){
+    const r = recipes.find(x=>x.id===id);
+    if(!r) return;
+    r.selected = !r.selected;
+    if(r.selected){ addToWeekPlan(id); }
+    else{ removeFromWeekPlanByRecipeId(id); }
+    saveRecipes(); renderRecipes(); renderList();
+  }
+
+  function deleteRecipe(id){
+    recipes = recipes.filter(x=>x.id!==id);
+    weekPlan = weekPlan.filter(e=>e.recipeId!==id);
+    saveWeekPlan();
+    saveRecipes();
+    renderRecipes();
+    renderWeekPlan();
+  }
+
+  function checkSvg(){
+    return '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+  }
+
+  function onRecipeFilterInput(v){
+    recipeFilter = v.trim().toLowerCase();
+    renderRecipes();
+  }
+
+  function categoryBadge(cat){
+    if(cat==='dessert') return '<span class="dessert-badge">dessert</span>';
+    if(cat==='entree') return '<span class="entree-badge">entrée</span>';
+    return '';
+  }
+
+  const categoryLabel = { entree: 'Entrée', plat: 'Plat', dessert: 'Dessert' };
+
+  function renderRecipes(){
+    document.getElementById('recipe-count').textContent = recipes.length;
+    const box = document.getElementById('recipe-list');
+    if(recipes.length===0){
+      box.innerHTML = '<div class="empty">Aucune recette pour l\'instant. Ajoute la tienne dans l\'onglet Ajouter.</div>';
+      return;
+    }
+    const byCategory = recipes.filter(r => (r.category || 'plat') === categoryFilter);
+    const byTag = tagFilter.length
+      ? byCategory.filter(r => tagFilter.every(t => (r.tags||[]).includes(t)))
+      : byCategory;
+    const visible = recipeFilter
+      ? byTag.filter(r => r.name.toLowerCase().includes(recipeFilter) || r.ingredients.some(i=>i.toLowerCase().includes(recipeFilter)))
+      : byTag;
+    if(visible.length===0){
+      box.innerHTML = recipeFilter
+        ? `<div class="empty">Aucune recette en ${categoryLabel[categoryFilter]} avec « ${escapeHtml(recipeFilter)} ».</div>`
+        : `<div class="empty">Aucune recette en ${categoryLabel[categoryFilter]} pour l'instant${tagFilter.length ? ' avec ces tags' : ''}.</div>`;
+      return;
+    }
+    box.innerHTML = visible.map(r => `
+      <div class="recipe-card">
+        <div class="recipe-check ${r.selected?'checked':''}" onclick="toggleRecipeSelect('${r.id}')">${checkSvg()}</div>
+        <div class="recipe-body">
+          <h3>${escapeHtml(r.name)}${categoryBadge(r.category)}${r.prepTime ? `<span class="time-badge">${escapeHtml(r.prepTime)}</span>` : ''}</h3>
+          <div class="ing">${r.ingredients.map(escapeHtml).join(' · ')}</div>
+          ${(r.tags && r.tags.length) ? `<div class="ing" style="margin-top:2px;">${r.tags.map(t=>'#'+escapeHtml(t)).join(' ')}</div>` : ''}
+          ${(r.steps && r.steps.length) ? `
+            <button class="steps-toggle" id="steps-btn-${r.id}" onclick="toggleSteps('${r.id}')">voir la recette</button>
+            <ol class="steps-list" id="steps-${r.id}" style="display:none;">
+              ${r.steps.map(escapeHtml).map(s=>`<li>${s}</li>`).join('')}
+            </ol>
+          ` : ''}
+        </div>
+        <button class="recipe-del" onclick="deleteRecipe('${r.id}')">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function toggleSteps(id){
+    const el = document.getElementById('steps-'+id);
+    const btn = document.getElementById('steps-btn-'+id);
+    if(!el) return;
+    const isHidden = el.style.display === 'none';
+    el.style.display = isHidden ? 'block' : 'none';
+    if(btn) btn.textContent = isHidden ? 'masquer' : 'voir la recette';
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ---------- shopping list (calculée en direct depuis les recettes cochées) ----------
+  const AISLES = ["Fruits & légumes","Boulangerie","Viandes, poissons & œufs","Crémerie","Épicerie salée","Épicerie sucrée","Surgelés","Autres"];
+
+  const INGREDIENT_AISLE = {
+    "ail":"Fruits & légumes", "avocat":"Fruits & légumes", "basilic":"Fruits & légumes", "brocolis":"Fruits & légumes",
+    "carotte":"Fruits & légumes", "champignons":"Fruits & légumes", "champignons de paris":"Fruits & légumes",
+    "ciboulette":"Fruits & légumes", "citron":"Fruits & légumes", "concombre":"Fruits & légumes", "courgette":"Fruits & légumes",
+    "épinards":"Fruits & légumes", "fruit de saison au choix":"Fruits & légumes", "fruits frais au choix":"Fruits & légumes",
+    "fruits rouges":"Fruits & légumes", "gingembre":"Fruits & légumes", "haricots verts":"Fruits & légumes", "mangue":"Fruits & légumes",
+    "menthe":"Fruits & légumes", "oignon":"Fruits & légumes", "oignon nouveau":"Fruits & légumes", "oignon rouge":"Fruits & légumes",
+    "persil":"Fruits & légumes", "poivron":"Fruits & légumes", "pommes":"Fruits & légumes", "radis":"Fruits & légumes",
+    "romarin":"Fruits & légumes", "salade":"Fruits & légumes", "thym":"Fruits & légumes", "tomate":"Fruits & légumes",
+    "tomate cerise":"Fruits & légumes", "tomates":"Fruits & légumes",
+
+    "pain complet":"Boulangerie", "pain à hot dog":"Boulangerie", "tortilla":"Boulangerie", "tortilla de maïs":"Boulangerie",
+    "pâte à pinsa":"Boulangerie",
+
+    "blanc de poulet":"Viandes, poissons & œufs", "crevettes":"Viandes, poissons & œufs", "crevettes cuites":"Viandes, poissons & œufs",
+    "escalope de dinde":"Viandes, poissons & œufs", "filet de cabillaud":"Viandes, poissons & œufs",
+    "filet de poisson blanc":"Viandes, poissons & œufs", "filet de saumon":"Viandes, poissons & œufs", "jambon":"Viandes, poissons & œufs",
+    "mortadelle":"Viandes, poissons & œufs", "poisson pané (poissonnerie hyper u)":"Viandes, poissons & œufs",
+    "poulet cuit":"Viandes, poissons & œufs", "poulet pané (supermarché)":"Viandes, poissons & œufs",
+    "saucisse hot dog":"Viandes, poissons & œufs", "thon":"Viandes, poissons & œufs", "viande hachée":"Viandes, poissons & œufs",
+    "viande hachée maigre":"Viandes, poissons & œufs", "œuf":"Viandes, poissons & œufs", "œufs":"Viandes, poissons & œufs",
+
+    "burrata":"Crémerie", "cheddar":"Crémerie", "crème fraîche légère":"Crémerie", "feta":"Crémerie", "fromage blanc":"Crémerie",
+    "fromage de chèvre":"Crémerie", "mozzarella":"Crémerie", "parmesan":"Crémerie", "skyr":"Crémerie", "yaourt grec":"Crémerie",
+    "yaourt nature":"Crémerie",
+
+    "algues wakame":"Épicerie salée", "bouillon de légumes":"Épicerie salée", "cumin":"Épicerie salée", "curry":"Épicerie salée",
+    "edamame":"Épicerie salée", "graines de sésame":"Épicerie salée", "haricots rouges":"Épicerie salée", "houmous":"Épicerie salée",
+    "huile d'olive":"Épicerie salée", "ketchup":"Épicerie salée", "lait de coco":"Épicerie salée", "lentilles corail":"Épicerie salée",
+    "lentilles vertes":"Épicerie salée", "moutarde":"Épicerie salée", "oignons frits":"Épicerie salée", "paprika":"Épicerie salée",
+    "pâte miso":"Épicerie salée", "pâtes complètes":"Épicerie salée", "petits pois":"Épicerie salée", "pois chiches":"Épicerie salée",
+    "poivre":"Épicerie salée", "quinoa":"Épicerie salée", "riz":"Épicerie salée", "sauce soja":"Épicerie salée",
+    "sauce tartare":"Épicerie salée", "sauce tomate":"Épicerie salée", "sel":"Épicerie salée", "tofu":"Épicerie salée",
+    "tomates concassées":"Épicerie salée", "vinaigre":"Épicerie salée", "vinaigre balsamique":"Épicerie salée",
+
+    "cannelle":"Épicerie sucrée", "miel":"Épicerie sucrée",
+
+    "frites":"Surgelés"
+  };
+
+  function guessAisle(text){
+    const key = text.trim().toLowerCase();
+    if(INGREDIENT_AISLE[key]) return INGREDIENT_AISLE[key];
+    const fallbacks = [
+      { aisle:"Fruits & légumes", words:["légume","salade","fruit","carotte","tomate","oignon","ail","citron","poivron","courgette","champignon","épinard","concombre","radis","gingembre","persil","basilic","menthe","thym","romarin","ciboulette","pomme","mangue","avocat","brocoli"] },
+      { aisle:"Boulangerie", words:["pain","tortilla","baguette","brioche"] },
+      { aisle:"Viandes, poissons & œufs", words:["poulet","dinde","bœuf","boeuf","porc","viande","poisson","saumon","thon","cabillaud","crevette","jambon","saucisse","mortadelle","œuf","oeuf"] },
+      { aisle:"Crémerie", words:["fromage","yaourt","yogourt","crème","lait","beurre","mozzarella","feta","chèvre","parmesan","skyr","burrata","cheddar"] },
+      { aisle:"Épicerie salée", words:["riz","pâtes","lentille","pois chiche","haricot","quinoa","houmous","sauce","huile","vinaigre","moutarde","épice","cumin","paprika","curry","sel","poivre","bouillon","tofu"] },
+      { aisle:"Épicerie sucrée", words:["miel","sucre","cannelle","chocolat","confiture"] },
+      { aisle:"Surgelés", words:["surgelé","frites","glace"] }
+    ];
+    for(const group of fallbacks){
+      if(group.words.some(w => key.includes(w))) return group.aisle;
+    }
+    return "Autres";
+  }
+
+  function groupByAisle(items){
+    const groups = {};
+    items.forEach(item=>{
+      const aisle = guessAisle(item.text);
+      if(!groups[aisle]) groups[aisle] = [];
+      groups[aisle].push(item);
+    });
+    return AISLES.filter(a => groups[a] && groups[a].length).map(a => ({ aisle:a, items:groups[a] }));
+  }
+
+  function computeShoppingList(){
+    const items = [];
+    const seen = new Set();
+    recipes.filter(r=>r.selected).forEach(r=>{
+      r.ingredients.forEach(ing=>{
+        const k = checkKey(ing);
+        if(!seen.has(k) && !(currentList.excluded && currentList.excluded[k])){
+          seen.add(k);
+          items.push({ text: ing, source: r.name, key: k });
+        }
+      });
+    });
+    (currentList.extraItems||[]).forEach(text=>{
+      const k = checkKey(text);
+      if(!seen.has(k)){
+        seen.add(k);
+        items.push({ text, source: 'ajout', key: k });
+      }
+    });
+    return items;
+  }
+
+  function addExtraItem(){
+    const el = document.getElementById('new-item-input');
+    const text = el.value.trim();
+    if(!text) return;
+    const k = checkKey(text);
+    if(computeShoppingList().some(i=>i.key===k)){
+      showToast("Déjà dans la liste.");
+      el.value='';
+      return;
+    }
+    currentList.extraItems = currentList.extraItems || [];
+    currentList.extraItems.push(text);
+    el.value='';
+    saveList();
+    renderList();
+  }
+
+  function toggleItemChecked(key){
+    currentList.checked = currentList.checked || {};
+    currentList.checked[key] = !currentList.checked[key];
+    saveList();
+    renderList();
+  }
+
+  function deleteItem(key, fromExtra){
+    if(fromExtra){
+      currentList.extraItems = (currentList.extraItems||[]).filter(t=>checkKey(t)!==key);
+    }else{
+      currentList.excluded = currentList.excluded || {};
+      currentList.excluded[key] = true;
+    }
+    if(currentList.checked) delete currentList.checked[key];
+    saveList();
+    renderList();
+  }
+
+  function resetWeek(){
+    recipes.forEach(r=>r.selected=false);
+    currentList = { extraItems:[], checked:{}, excluded:{} };
+    weekPlan = [];
+    saveRecipes();
+    saveList();
+    saveWeekPlan();
+    renderRecipes();
+    renderList();
+    renderWeekPlan();
+    showToast("Nouvelle semaine, tout est remis à zéro.");
+  }
+
+  function clearShoppingList(){
+    recipes.forEach(r=>r.selected=false);
+    currentList = { extraItems:[], checked:{}, excluded:{} };
+    saveRecipes();
+    saveList();
+    renderRecipes();
+    renderList();
+    showToast("Liste de courses vidée.");
+  }
+
+  function renderList(){
+    const box = document.getElementById('list-items');
+    const sub = document.getElementById('receipt-sub');
+    const items = computeShoppingList();
+    const count = items.length;
+    document.getElementById('list-count').textContent = count;
+
+    if(count===0){
+      sub.textContent = recipes.some(r=>r.selected) ? "rien à acheter pour l'instant" : "coche des recettes dans l'onglet Recettes";
+      box.innerHTML = '';
+      document.getElementById('footer-status').textContent = '';
+      return;
+    }
+
+    const checkedCount = items.filter(i=>currentList.checked && currentList.checked[i.key]).length;
+    sub.textContent = `${count} article${count>1?'s':''}`;
+
+    const grouped = groupByAisle(items);
+    box.innerHTML = grouped.map(group => `
+      <div class="aisle-heading">${escapeHtml(group.aisle)}</div>
+      ${group.items.map(item=>{
+        const isChecked = !!(currentList.checked && currentList.checked[item.key]);
+        return `
+          <div class="list-item">
+            <div class="item-check ${isChecked?'checked':''}" onclick="toggleItemChecked('${item.key}')">${checkSvg()}</div>
+            <div style="flex:1;min-width:0;">
+              <div class="item-label ${isChecked?'checked':''}">${escapeHtml(item.text)}</div>
+              <div class="item-src">${item.source==='ajout' ? 'ajout manuel' : escapeHtml(item.source)}</div>
+            </div>
+            <button class="item-del" onclick="deleteItem('${item.key}', ${item.source==='ajout'})">✕</button>
+          </div>
+        `;
+      }).join('')}
+    `).join('');
+
+    document.getElementById('footer-status').textContent = `${checkedCount}/${count} déjà pris`;
+  }
+
+  document.getElementById('new-item-input').addEventListener('keydown', e=>{
+    if(e.key==='Enter'){ addExtraItem(); }
+  });
+  document.getElementById('new-recipe-name').addEventListener('keydown', e=>{
+    if(e.key==='Enter'){ document.getElementById('new-recipe-ing').focus(); }
+  });
+
+  setAddCategory('plat');
+  setCategoryFilter('plat');
+  renderAddTagPicker();
+  renderTagFilterPicker();
+
+  // Démarrage : on branche le stockage (Firebase si configuré), puis on charge tout.
+  // _bootstrapping neutralise les échos temps réel pendant que loadAll applique les lots.
+  (async () => {
+    try{ await initStorage(); }
+    catch(e){ console.error('initStorage a échoué, repli sur le stockage local', e); }
+    _bootstrapping = true;
+    await loadAll();
+    _bootstrapping = false;
+  })();
+</script>
+</body>
+</html>
