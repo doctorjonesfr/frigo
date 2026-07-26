@@ -436,6 +436,28 @@
   .recipe-edit{ color:var(--blue); }
   .recipe-del{ color:var(--danger); }
 
+  .voir-plus{
+    display:block;
+    width:100%;
+    margin-top:4px;
+    padding:12px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:12px;
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    font-weight:600;
+    color:var(--blue);
+    cursor:pointer;
+  }
+  .voir-plus:hover{ background:#eef6fb; }
+
+  .share-box{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .share-btns{ display:flex; gap:8px; }
+  #export-list{ max-height:230px; overflow-y:auto; margin:6px 0; }
+  .export-row{ display:flex; align-items:center; gap:8px; padding:7px 4px; font-size:14px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .export-row input{ width:18px; height:18px; flex-shrink:0; }
+
   .empty{
     text-align:center;
     color:var(--ink-soft);
@@ -676,10 +698,39 @@
           <button class="btn btn-ghost" id="add-cat-dessert" onclick="setAddCategory('dessert')" style="flex:1;">Dessert</button>
         </div>
         <div class="hint">Tags (facultatif)</div>
-        <div class="tag-picker" id="add-tag-picker" style="margin-bottom:10px;"></div>
+        <div class="tag-picker" id="add-tag-picker" style="margin-bottom:8px;"></div>
+        <div class="suggest-row" style="margin-bottom:10px;">
+          <input type="text" id="new-tag-input" placeholder="créer un tag (ex : sans gluten)" maxlength="20" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomTag();}">
+          <button type="button" class="btn btn-ghost" onclick="addCustomTag()" style="flex-shrink:0;">＋ tag</button>
+        </div>
         <div class="hint">Pas besoin de quantités, juste ce qu'il faut acheter.</div>
         <button class="btn btn-primary" id="add-submit-btn" onclick="addRecipeManual()">Ajouter à mes recettes</button>
         <button class="btn btn-ghost" id="add-cancel-btn" onclick="cancelEdit()" style="display:none;margin-top:8px;">Annuler la modification</button>
+      </div>
+
+      <div class="section-title" style="margin-top:24px;">Partager des recettes</div>
+      <div class="share-box">
+        <div class="share-btns">
+          <button class="btn btn-ghost" onclick="toggleSharePanel('export')" style="flex:1;">📤 Exporter</button>
+          <button class="btn btn-ghost" onclick="toggleSharePanel('import')" style="flex:1;">📥 Importer</button>
+        </div>
+
+        <div id="export-panel" style="display:none;margin-top:12px;">
+          <div class="hint">Coche les recettes à envoyer, puis partage le code (WhatsApp…).</div>
+          <label class="export-row" style="font-weight:600;">
+            <input type="checkbox" id="export-all" onchange="toggleAllExport(this.checked)"> Tout sélectionner
+          </label>
+          <div id="export-list"></div>
+          <button class="btn btn-primary" onclick="shareSelectedRecipes()" style="margin-top:10px;">Partager la sélection</button>
+          <textarea id="export-code" readonly placeholder="Le code apparaîtra ici" style="display:none;margin-top:10px;font-family:'IBM Plex Mono',monospace;font-size:11px;height:90px;"></textarea>
+          <button class="btn btn-ghost" id="export-copy-btn" onclick="copyExportCode()" style="display:none;margin-top:6px;">Copier le code</button>
+        </div>
+
+        <div id="import-panel" style="display:none;margin-top:12px;">
+          <div class="hint">Colle le code reçu, puis Importer. Les recettes déjà présentes (même nom) sont ignorées.</div>
+          <textarea id="import-code" placeholder="Colle le code reçu ici..." style="margin-top:8px;font-family:'IBM Plex Mono',monospace;font-size:11px;height:90px;"></textarea>
+          <button class="btn btn-primary" onclick="doImportRecipes()" style="margin-top:6px;">Importer</button>
+        </div>
       </div>
 
     </section>
@@ -735,8 +786,16 @@
     messagingSenderId: "870121296199",
     appId: "1:870121296199:web:90c49237fdebcbee7c3c62"
   };
-  // Document unique partagé par les deux téléphones du foyer.
-  const HOUSEHOLD_ID = 'maison';
+  // Identifiant de l'espace partagé = ce qui suit le "#" dans l'URL, sinon "maison".
+  //   …/frigo/          -> "maison"  (toi + ta femme, données actuelles)
+  //   …/frigo/#maman    -> "maman"   (espace séparé, autres données)
+  // Nettoyé pour rester un identifiant de document Firestore valide.
+  const HOUSEHOLD_ID = (decodeURIComponent((location.hash || '').replace(/^#/, ''))
+    .trim().toLowerCase().replace(/[^a-z0-9_-]/g, '')) || 'maison';
+
+  // Version de l'appli (pour l'auto-mise à jour). À incrémenter à chaque déploiement,
+  // en même temps que le fichier version.json à la racine.
+  const APP_VERSION = '2026-07-26-lotC';
 </script>
 <script>
   // ---------- state ----------
@@ -750,6 +809,19 @@
   let addCategory = 'plat';
   let recipeFilter = '';
   let categoryFilter = 'plat';
+
+  // C1 : dans Idées, on affiche 5 recettes au hasard, "voir plus" en révèle 5 de plus.
+  const RECIPES_PER_PAGE = 5;
+  let visibleCount = RECIPES_PER_PAGE;
+  const _shuffleKey = {}; // id -> clé aléatoire stable pour la session (évite que ça saute)
+  function sortKeyFor(id){
+    if(_shuffleKey[id] === undefined) _shuffleKey[id] = Math.random();
+    return _shuffleKey[id];
+  }
+  function showMoreRecipes(){
+    visibleCount += RECIPES_PER_PAGE;
+    renderRecipes();
+  }
 
   let weekPlan = []; // [{recipeId, done}, ...] — construite depuis les cases cochées dans Idées
 
@@ -826,9 +898,33 @@
     return v;
   }
 
+  // Ensemble des tags disponibles = liste de base + tous les tags déjà utilisés sur des
+  // recettes. Les tags perso (partagés via Firestore) apparaissent donc automatiquement.
+  function allTags(){
+    const set = new Set(knownTags);
+    recipes.forEach(r => (r.tags||[]).forEach(t => { if(t) set.add(t); }));
+    return [...set];
+  }
+
+  // Nettoie un tag saisi : minuscules, espaces normalisés, sans caractères gênants.
+  function normalizeTag(t){
+    return (t||'').trim().toLowerCase().replace(/["'\\<>]/g,'').replace(/\s+/g,' ');
+  }
+
   function renderAddTagPicker(){
     const box = document.getElementById('add-tag-picker');
-    box.innerHTML = knownTags.map(t => `<button type="button" class="tag-chip ${addTags.includes(t)?'active':''}" onclick="toggleAddTag('${t}')">${escapeHtml(t)}</button>`).join('');
+    const tags = [...new Set([...allTags(), ...addTags])];
+    box.innerHTML = tags.map(t => `<button type="button" class="tag-chip ${addTags.includes(t)?'active':''}" onclick="toggleAddTag('${t}')">${escapeHtml(t)}</button>`).join('');
+  }
+
+  // Crée un tag perso à partir du champ de saisie et le rattache à la recette en cours.
+  function addCustomTag(){
+    const inp = document.getElementById('new-tag-input');
+    const t = normalizeTag(inp.value);
+    if(!t) return;
+    if(!addTags.includes(t)) addTags.push(t);
+    inp.value = '';
+    renderAddTagPicker();
   }
 
   function toggleAddTag(t){
@@ -839,12 +935,14 @@
 
   function renderTagFilterPicker(){
     const box = document.getElementById('tag-filter-picker');
-    box.innerHTML = knownTags.map(t => `<button type="button" class="tag-chip ${tagFilter.includes(t)?'active':''}" onclick="toggleTagFilter('${t}')">${escapeHtml(t)}</button>`).join('');
+    const tags = [...new Set([...allTags(), ...tagFilter])];
+    box.innerHTML = tags.map(t => `<button type="button" class="tag-chip ${tagFilter.includes(t)?'active':''}" onclick="toggleTagFilter('${t}')">${escapeHtml(t)}</button>`).join('');
   }
 
   function toggleTagFilter(t){
     if(tagFilter.includes(t)){ tagFilter = tagFilter.filter(x=>x!==t); }
     else{ tagFilter.push(t); }
+    visibleCount = RECIPES_PER_PAGE;
     renderTagFilterPicker();
     renderRecipes();
   }
@@ -858,6 +956,7 @@
 
   function setCategoryFilter(cat){
     categoryFilter = cat;
+    visibleCount = RECIPES_PER_PAGE;
     ['entree','plat','dessert'].forEach(c=>{
       document.getElementById('cat-filter-'+c).classList.toggle('active', cat===c);
     });
@@ -959,11 +1058,16 @@
       _lastSnap = snap.exists ? (snap.data() || {}) : {};
     }catch(e){ _lastSnap = {}; }
 
-    // Temps réel : chaque changement (nous ou l'autre téléphone) met à jour l'écran.
+    // Temps réel : on met à jour l'écran uniquement sur les vrais changements venus du
+    // SERVEUR (autre téléphone). On ignore nos propres écritures locales en attente
+    // (hasPendingWrites) : elles sont déjà appliquées en mémoire, et les réappliquer
+    // pendant une opération en cours (ex. cocher = 2 écritures) pouvait écraser une
+    // modification pas encore sauvegardée → entrées de semaine perdues (bug E2).
     _householdRef.onSnapshot(
+      { includeMetadataChanges: false },
       s => {
         _lastSnap = s.data() || {};
-        if(!_bootstrapping){ applyRemoteState(_lastSnap); }
+        if(!_bootstrapping && !s.metadata.hasPendingWrites){ applyRemoteState(_lastSnap); }
       },
       err => console.error('Firestore onSnapshot', err)
     );
@@ -1370,6 +1474,101 @@
     setTab('idees');
   }
 
+  // ---------- E3 : export / import de recettes (partage entre espaces) ----------
+  function b64encodeUtf8(s){ return btoa(unescape(encodeURIComponent(s))); }
+  function b64decodeUtf8(s){ return decodeURIComponent(escape(atob(s))); }
+
+  function buildRecipeCode(arr){ return 'FRIGO1:' + b64encodeUtf8(JSON.stringify(arr)); }
+  function parseRecipeCode(text){
+    const m = (text || '').match(/FRIGO1:([A-Za-z0-9+/=]+)/);
+    if(!m) throw new Error('code introuvable');
+    const arr = JSON.parse(b64decodeUtf8(m[1]));
+    if(!Array.isArray(arr)) throw new Error('format invalide');
+    return arr;
+  }
+
+  function toggleSharePanel(which){
+    const ex = document.getElementById('export-panel');
+    const im = document.getElementById('import-panel');
+    if(which === 'export'){
+      const show = ex.style.display === 'none';
+      ex.style.display = show ? 'block' : 'none';
+      im.style.display = 'none';
+      if(show) renderExportList();
+    }else{
+      const show = im.style.display === 'none';
+      im.style.display = show ? 'block' : 'none';
+      ex.style.display = 'none';
+    }
+  }
+
+  function renderExportList(){
+    const box = document.getElementById('export-list');
+    box.innerHTML = recipes.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''))
+      .map(r => `<label class="export-row"><input type="checkbox" class="export-check" data-id="${r.id}" checked> ${escapeHtml(r.name)}</label>`)
+      .join('');
+    const all = document.getElementById('export-all');
+    if(all) all.checked = true;
+  }
+
+  function toggleAllExport(checked){
+    document.querySelectorAll('.export-check').forEach(c => c.checked = checked);
+  }
+
+  async function shareSelectedRecipes(){
+    const checks = [...document.querySelectorAll('.export-check:checked')];
+    if(checks.length === 0){ showToast('Coche au moins une recette.'); return; }
+    const ids = new Set(checks.map(c => c.dataset.id));
+    const sel = recipes.filter(r => ids.has(r.id)).map(r => ({
+      name: r.name, ingredients: r.ingredients || [], category: r.category || 'plat',
+      prepTime: r.prepTime || '', steps: r.steps || [], tags: r.tags || []
+    }));
+    const code = buildRecipeCode(sel);
+    const message = sel.length + ' recette(s) Frigo. Ouvre Frigo → Ajouter → Importer et colle ce code :\n\n' + code;
+    // Toujours afficher le code (utile sur ordinateur ou si le partage échoue).
+    const ta = document.getElementById('export-code');
+    ta.value = message; ta.style.display = 'block';
+    document.getElementById('export-copy-btn').style.display = 'block';
+    if(navigator.share){
+      try{ await navigator.share({ text: message }); return; }
+      catch(e){ return; } // partage annulé par l'utilisateur
+    }
+    try{ await navigator.clipboard.writeText(message); showToast('Code copié — colle-le dans WhatsApp.'); }catch(e){}
+  }
+
+  function copyExportCode(){
+    const ta = document.getElementById('export-code');
+    ta.select();
+    if(navigator.clipboard){ navigator.clipboard.writeText(ta.value).then(()=>showToast('Copié.')).catch(()=>{}); }
+    else{ try{ document.execCommand('copy'); showToast('Copié.'); }catch(e){} }
+  }
+
+  function doImportRecipes(){
+    let arr;
+    try{ arr = parseRecipeCode(document.getElementById('import-code').value); }
+    catch(e){ showToast('Code invalide ou introuvable.'); return; }
+    const existing = new Set(recipes.map(r => (r.name||'').trim().toLowerCase()));
+    let added = 0, skipped = 0;
+    arr.forEach(rec => {
+      const key = (rec.name||'').trim().toLowerCase();
+      if(!key) return;
+      if(existing.has(key)){ skipped++; return; }
+      existing.add(key);
+      recipes.push({
+        id: uid(), name: rec.name,
+        ingredients: Array.isArray(rec.ingredients) ? rec.ingredients : [],
+        category: rec.category || 'plat', prepTime: rec.prepTime || '',
+        steps: Array.isArray(rec.steps) ? rec.steps : [],
+        tags: Array.isArray(rec.tags) ? rec.tags : [], selected: false
+      });
+      added++;
+    });
+    if(added > 0) saveRecipes();
+    renderRecipes(); renderWeekPlan();
+    document.getElementById('import-code').value = '';
+    showToast(added + ' importée(s)' + (skipped ? ', ' + skipped + ' déjà présente(s)' : '') + '.');
+  }
+
   function toggleRecipeSelect(id){
     const r = recipes.find(x=>x.id===id);
     if(!r) return;
@@ -1394,6 +1593,7 @@
 
   function onRecipeFilterInput(v){
     recipeFilter = v.trim().toLowerCase();
+    visibleCount = RECIPES_PER_PAGE;
     renderRecipes();
   }
 
@@ -1407,6 +1607,7 @@
 
   function renderRecipes(){
     document.getElementById('recipe-count').textContent = recipes.length;
+    renderTagFilterPicker(); // garde le filtre à jour avec les tags perso disponibles
     const box = document.getElementById('recipe-list');
     if(recipes.length===0){
       box.innerHTML = '<div class="empty">Aucune recette pour l\'instant. Ajoute la tienne dans l\'onglet Ajouter.</div>';
@@ -1425,7 +1626,18 @@
         : `<div class="empty">Aucune recette en ${categoryLabel[categoryFilter]} pour l'instant${tagFilter.length ? ' avec ces tags' : ''}.</div>`;
       return;
     }
-    box.innerHTML = visible.map(r => `
+    // Ordre aléatoire (stable dans la session), puis on ne montre que les N premières.
+    // E1 : les recettes cochées remontent en tête (pour les décocher facilement),
+    // le reste dans l'ordre aléatoire stable.
+    const ordered = visible.slice().sort((a,b) =>
+      (b.selected?1:0) - (a.selected?1:0) || sortKeyFor(a.id) - sortKeyFor(b.id)
+    );
+    const shown = ordered.slice(0, visibleCount);
+    const remaining = ordered.length - shown.length;
+    const morePlus = remaining > 0
+      ? `<button class="voir-plus" onclick="showMoreRecipes()">voir plus (${remaining} restante${remaining>1?'s':''})</button>`
+      : '';
+    box.innerHTML = shown.map(r => `
       <div class="recipe-card">
         <div class="recipe-check ${r.selected?'checked':''}" onclick="toggleRecipeSelect('${r.id}')">${checkSvg()}</div>
         <div class="recipe-body">
@@ -1444,7 +1656,7 @@
           <button class="recipe-del" onclick="deleteRecipe('${r.id}')" title="Supprimer">✕</button>
         </div>
       </div>
-    `).join('');
+    `).join('') + morePlus;
   }
 
   function toggleSteps(id){
@@ -1662,9 +1874,28 @@
   renderAddTagPicker();
   renderTagFilterPicker();
 
+  // Auto-mise à jour : compare la version embarquée à celle de version.json (jamais mis en cache).
+  // Si une version plus récente est en ligne, recharge une seule fois avec un cache-buster,
+  // en conservant l'espace (#...). Le garde-fou sessionStorage évite toute boucle.
+  async function checkForUpdate(){
+    try{
+      const r = await fetch('version.json?_=' + Date.now(), { cache: 'no-store' });
+      if(!r.ok) return;
+      const data = await r.json();
+      if(data && data.version && data.version !== APP_VERSION){
+        if(sessionStorage.getItem('frigo-update-tried') === data.version) return; // déjà tenté
+        sessionStorage.setItem('frigo-update-tried', data.version);
+        location.replace(location.pathname + '?v=' + encodeURIComponent(data.version) + location.hash);
+      }else{
+        sessionStorage.removeItem('frigo-update-tried');
+      }
+    }catch(e){ /* hors-ligne : on ignore */ }
+  }
+
   // Démarrage : on branche le stockage (Firebase si configuré), puis on charge tout.
   // _bootstrapping neutralise les échos temps réel pendant que loadAll applique les lots.
   (async () => {
+    checkForUpdate(); // non bloquant
     try{ await initStorage(); }
     catch(e){ console.error('initStorage a échoué, repli sur le stockage local', e); }
     _bootstrapping = true;
