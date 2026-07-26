@@ -416,7 +416,15 @@
     word-break:break-word;
   }
 
-  .recipe-del{
+  .recipe-actions{
+    flex-shrink:0;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    align-items:center;
+  }
+
+  .recipe-del, .recipe-edit{
     flex-shrink:0;
     background:none;border:none;
     color:var(--ink-soft);
@@ -425,6 +433,8 @@
     padding:2px 4px;
     cursor:pointer;
   }
+
+  .recipe-edit{ color:var(--blue); font-size:16px; }
 
   .empty{
     text-align:center;
@@ -654,7 +664,7 @@
 
     <section id="section-ajouter">
 
-      <div class="section-title">Ajouter une recette</div>
+      <div class="section-title" id="add-form-title">Ajouter une recette</div>
       <div class="add-recipe">
         <input type="text" id="new-recipe-name" placeholder="Nom du repas">
         <textarea id="new-recipe-ing" placeholder="Ingrédients, un par ligne (ou séparés par des virgules)"></textarea>
@@ -668,7 +678,8 @@
         <div class="hint">Tags (facultatif)</div>
         <div class="tag-picker" id="add-tag-picker" style="margin-bottom:10px;"></div>
         <div class="hint">Pas besoin de quantités, juste ce qu'il faut acheter.</div>
-        <button class="btn btn-primary" onclick="addRecipeManual()">Ajouter à mes recettes</button>
+        <button class="btn btn-primary" id="add-submit-btn" onclick="addRecipeManual()">Ajouter à mes recettes</button>
+        <button class="btn btn-ghost" id="add-cancel-btn" onclick="cancelEdit()" style="display:none;margin-top:8px;">Annuler la modification</button>
       </div>
 
     </section>
@@ -800,9 +811,20 @@
   }
 
 
-  const knownTags = ['rapide','sain','frais','fat','lolo'];
+  const knownTags = ['rapide','sain','frais','prot','hiver','été','fat','lolo'];
   let addTags = [];
   let tagFilter = [];
+  let editingId = null; // id de la recette en cours d'édition (null = ajout)
+
+  // Normalise le temps de prépa : "10" -> "10 min", "10min" -> "10 min", "15 min" inchangé.
+  function normalizePrepTime(v){
+    v = (v || '').trim();
+    if(!v) return '';
+    if(/^\d+$/.test(v)) return v + ' min';
+    const m = v.match(/^(\d+)\s*min(ute)?s?$/i);
+    if(m) return m[1] + ' min';
+    return v;
+  }
 
   function renderAddTagPicker(){
     const box = document.getElementById('add-tag-picker');
@@ -1133,7 +1155,41 @@
     },
     { id: 'batch-12', recipes: [
       { name: "Pinsa", ingredients: ["pâte à pinsa","sauce tomate","mortadelle","burrata"], category:"plat", prepTime:"20 min", tags:["fat"], steps: ["Étaler la pâte à pinsa.","Étaler la sauce tomate dessus.","Ajouter la mortadelle.","Cuire au four selon les indications de la pâte.","Ajouter la burrata à la sortie du four."] }
-    ]}
+    ]},
+    { id: 'batch-13',
+      // patch addTags : ajoute les tags saison/protéines au catalogue existant,
+      // sans écraser les tags déjà présents (rapide/sain/frais/fat...).
+      patch: [
+        { name: "Omelette poivron tomate", addTags: ["prot","été"] },
+        { name: "Salade pois chiches feta", addTags: ["prot","été"] },
+        { name: "Soupe miso tofu", addTags: ["prot","hiver"] },
+        { name: "Poêlée dinde curry", addTags: ["prot","hiver"] },
+        { name: "Tartine houmous crudités", addTags: ["été"] },
+        { name: "Curry de lentilles corail", addTags: ["prot","hiver"] },
+        { name: "Salade quinoa feta menthe", addTags: ["prot","été"] },
+        { name: "Poulet rôti express citron romarin", addTags: ["prot"] },
+        { name: "Soupe de courgettes rapide", addTags: ["hiver"] },
+        { name: "Poêlée de crevettes à l'ail", addTags: ["prot","été"] },
+        { name: "Poêlée de poulet champignons", addTags: ["prot","hiver"] },
+        { name: "Cabillaud vapeur haricots verts", addTags: ["prot","été"] },
+        { name: "Salade lentilles vertes chèvre", addTags: ["prot","été"] },
+        { name: "Chili con carne rapide", addTags: ["prot","hiver"] },
+        { name: "Omelette champignons fines herbes", addTags: ["prot","hiver"] },
+        { name: "Papillote poisson blanc courgette", addTags: ["prot","été"] },
+        { name: "Poêlée dinde poivrons", addTags: ["prot","été"] },
+        { name: "Salade haricots verts thon œuf", addTags: ["prot","été"] },
+        { name: "Soupe de tomates maison", addTags: ["hiver"] },
+        { name: "Crevettes sautées gingembre", addTags: ["prot"] },
+        { name: "Yaourt grec fruits rouges", addTags: ["prot","été"] },
+        { name: "Skyr miel cannelle", addTags: ["prot"] },
+        { name: "Compote pomme maison", addTags: ["hiver"] },
+        { name: "Fromage blanc fruits de saison", addTags: ["prot"] },
+        { name: "Salade de fruits frais", addTags: ["été"] },
+        { name: "Riz cantonais", addTags: ["prot"] },
+        { name: "Fish and chips", addTags: ["prot"] },
+        { name: "Burrito", addTags: ["prot"] }
+      ]
+    }
   ];
 
   async function loadAll(){
@@ -1187,6 +1243,10 @@
               if(p.prepTime) target.prepTime = p.prepTime;
               if(Array.isArray(p.steps)) target.steps = p.steps;
               if(Array.isArray(p.tags)) target.tags = p.tags;
+              // addTags : fusionne sans écraser les tags existants (dédupliqué)
+              if(Array.isArray(p.addTags)){
+                target.tags = [...new Set([...(target.tags || []), ...p.addTags])];
+              }
             }
           });
         }
@@ -1241,6 +1301,7 @@
     return raw.split(/[\n,]/).map(s=>s.trim()).filter(Boolean);
   }
 
+  // Ajoute une nouvelle recette OU enregistre les modifications si editingId est défini.
   function addRecipeManual(){
     const nameEl = document.getElementById('new-recipe-name');
     const ingEl = document.getElementById('new-recipe-ing');
@@ -1248,20 +1309,65 @@
     const stepsEl = document.getElementById('new-recipe-steps');
     const name = nameEl.value.trim();
     const ingredients = parseIngredients(ingEl.value);
-    const prepTime = timeEl.value.trim();
+    const prepTime = normalizePrepTime(timeEl.value);
     const steps = stepsEl.value.split('\n').map(s=>s.trim()).filter(Boolean);
     if(!name || ingredients.length===0){
       showToast("Il manque un nom ou des ingrédients.");
       return;
     }
-    recipes.push({ id: uid(), name, ingredients, category: addCategory, prepTime, steps, tags: [...addTags], selected:false });
-    nameEl.value=''; ingEl.value=''; timeEl.value=''; stepsEl.value='';
-    addTags = [];
-    renderAddTagPicker();
+    if(editingId){
+      const r = recipes.find(x=>x.id===editingId);
+      if(r){
+        r.name = name; r.ingredients = ingredients; r.category = addCategory;
+        r.prepTime = prepTime; r.steps = steps; r.tags = [...addTags];
+      }
+      showToast("Recette modifiée.");
+    }else{
+      recipes.push({ id: uid(), name, ingredients, category: addCategory, prepTime, steps, tags: [...addTags], selected:false });
+      showToast("Recette ajoutée.");
+    }
+    resetAddForm();
     saveRecipes();
     renderRecipes();
     renderWeekPlan();
-    showToast("Recette ajoutée.");
+  }
+
+  // Charge une recette existante dans le formulaire pour la modifier.
+  function editRecipe(id){
+    const r = recipes.find(x=>x.id===id);
+    if(!r) return;
+    editingId = id;
+    document.getElementById('new-recipe-name').value = r.name || '';
+    document.getElementById('new-recipe-ing').value = (r.ingredients || []).join('\n');
+    document.getElementById('new-recipe-time').value = r.prepTime || '';
+    document.getElementById('new-recipe-steps').value = (r.steps || []).join('\n');
+    setAddCategory(r.category || 'plat');
+    addTags = [...(r.tags || [])];
+    renderAddTagPicker();
+    document.getElementById('add-form-title').textContent = 'Modifier la recette';
+    document.getElementById('add-submit-btn').textContent = 'Enregistrer les modifications';
+    document.getElementById('add-cancel-btn').style.display = '';
+    setTab('ajouter');
+    window.scrollTo(0, 0);
+  }
+
+  // Remet le formulaire à l'état "ajout" (vide + libellés par défaut).
+  function resetAddForm(){
+    editingId = null;
+    document.getElementById('new-recipe-name').value = '';
+    document.getElementById('new-recipe-ing').value = '';
+    document.getElementById('new-recipe-time').value = '';
+    document.getElementById('new-recipe-steps').value = '';
+    addTags = [];
+    renderAddTagPicker();
+    document.getElementById('add-form-title').textContent = 'Ajouter une recette';
+    document.getElementById('add-submit-btn').textContent = 'Ajouter à mes recettes';
+    document.getElementById('add-cancel-btn').style.display = 'none';
+  }
+
+  function cancelEdit(){
+    resetAddForm();
+    setTab('idees');
   }
 
   function toggleRecipeSelect(id){
@@ -1333,7 +1439,10 @@
             </ol>
           ` : ''}
         </div>
-        <button class="recipe-del" onclick="deleteRecipe('${r.id}')">✕</button>
+        <div class="recipe-actions">
+          <button class="recipe-edit" onclick="editRecipe('${r.id}')" title="Modifier">✎</button>
+          <button class="recipe-del" onclick="deleteRecipe('${r.id}')" title="Supprimer">✕</button>
+        </div>
       </div>
     `).join('');
   }
