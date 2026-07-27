@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Righteous&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Righteous&family=Pacifico&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
 
   :root{
     --bg:#FFFFFF;
@@ -69,15 +69,11 @@
   }
 
   h1{
-    font-family:'Righteous',cursive;
+    font-family:'Pacifico',cursive;
     font-weight:400;
-    font-size:32px;
+    font-size:40px;
     margin:0;
-    letter-spacing:0.02em;
-    background:linear-gradient(90deg, var(--blue), var(--green) 30%, var(--yellow) 55%, var(--red) 78%, var(--pink) 100%);
-    -webkit-background-clip:text;
-    background-clip:text;
-    -webkit-text-fill-color:transparent;
+    line-height:1.1;
     color:var(--pink);
   }
 
@@ -458,6 +454,10 @@
   .export-row{ display:flex; align-items:center; gap:8px; padding:7px 4px; font-size:14px; border-bottom:1px solid var(--line); cursor:pointer; }
   .export-row input{ width:18px; height:18px; flex-shrink:0; }
 
+  #tag-manager-list{ display:flex; flex-wrap:wrap; gap:8px; }
+  .manage-tag{ display:inline-flex; align-items:center; gap:2px; background:#fff; border:1px solid var(--line); border-radius:20px; padding:5px 6px 5px 12px; font-size:13px; }
+  .manage-tag-x{ background:none; border:none; color:var(--danger); font-size:18px; line-height:1; cursor:pointer; padding:0 4px; }
+
   .empty{
     text-align:center;
     color:var(--ink-soft);
@@ -699,9 +699,14 @@
         </div>
         <div class="hint">Tags (facultatif)</div>
         <div class="tag-picker" id="add-tag-picker" style="margin-bottom:8px;"></div>
-        <div class="suggest-row" style="margin-bottom:10px;">
+        <div class="suggest-row" style="margin-bottom:8px;">
           <input type="text" id="new-tag-input" placeholder="créer un tag (ex : sans gluten)" maxlength="20" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomTag();}">
           <button type="button" class="btn btn-ghost" onclick="addCustomTag()" style="flex-shrink:0;">＋ tag</button>
+        </div>
+        <button type="button" class="btn btn-ghost" onclick="toggleTagManager()" style="margin-bottom:10px;font-size:13px;">Gérer / supprimer des tags</button>
+        <div id="tag-manager" style="display:none;margin-bottom:12px;">
+          <div class="hint">Clique le × pour retirer un tag de l'appli et de toutes les recettes de cet espace.</div>
+          <div id="tag-manager-list" style="margin-top:6px;"></div>
         </div>
         <div class="hint">Pas besoin de quantités, juste ce qu'il faut acheter.</div>
         <button class="btn btn-primary" id="add-submit-btn" onclick="addRecipeManual()">Ajouter à mes recettes</button>
@@ -883,7 +888,10 @@
   }
 
 
+  // Liste de base pour un NOUVEL espace. Ensuite chaque espace a SA propre liste (tagList),
+  // modifiable (ajout / suppression) et partagée via Firestore.
   const knownTags = ['rapide','sain','frais','prot','hiver','été','fat','lolo'];
+  let tagList = [];   // tags de l'espace courant = source de vérité des pickers
   let addTags = [];
   let tagFilter = [];
   let editingId = null; // id de la recette en cours d'édition (null = ajout)
@@ -898,9 +906,18 @@
     return v;
   }
 
-  // Ensemble des tags disponibles = liste de base + tous les tags déjà utilisés sur des
-  // recettes. Les tags perso (partagés via Firestore) apparaissent donc automatiquement.
+  // Initialise tagList au 1er chargement d'un espace : liste de base + tags déjà présents
+  // sur les recettes (migration des espaces existants). Ne fait rien si déjà rempli.
+  function ensureTagList(){
+    if(tagList.length) return;
+    const set = new Set(knownTags);
+    recipes.forEach(r => (r.tags||[]).forEach(t => { if(t) set.add(t); }));
+    tagList = [...set];
+  }
+
+  // Tags disponibles = la liste de l'espace (avec repli si pas encore initialisée).
   function allTags(){
+    if(tagList.length) return tagList;
     const set = new Set(knownTags);
     recipes.forEach(r => (r.tags||[]).forEach(t => { if(t) set.add(t); }));
     return [...set];
@@ -917,14 +934,51 @@
     box.innerHTML = tags.map(t => `<button type="button" class="tag-chip ${addTags.includes(t)?'active':''}" onclick="toggleAddTag('${t}')">${escapeHtml(t)}</button>`).join('');
   }
 
-  // Crée un tag perso à partir du champ de saisie et le rattache à la recette en cours.
+  // Crée un tag : l'ajoute à la liste de l'espace (persistée) ET à la recette en cours.
   function addCustomTag(){
     const inp = document.getElementById('new-tag-input');
     const t = normalizeTag(inp.value);
     if(!t) return;
+    ensureTagList();
+    if(!tagList.includes(t)) tagList.push(t);
     if(!addTags.includes(t)) addTags.push(t);
     inp.value = '';
     renderAddTagPicker();
+    renderTagFilterPicker();
+    renderTagManager();
+    saveRecipes(); // persiste la nouvelle liste de tags dans l'espace (partagé)
+  }
+
+  // Supprime un tag de l'espace ET de toutes les recettes.
+  function deleteTag(t){
+    if(!confirm('Supprimer le tag « ' + t + ' » de toutes les recettes de cet espace ?')) return;
+    ensureTagList();
+    tagList = tagList.filter(x => x !== t);
+    addTags = addTags.filter(x => x !== t);
+    tagFilter = tagFilter.filter(x => x !== t);
+    recipes.forEach(r => { if(Array.isArray(r.tags)) r.tags = r.tags.filter(x => x !== t); });
+    saveRecipes();
+    renderAddTagPicker();
+    renderTagFilterPicker();
+    renderTagManager();
+    renderRecipes();
+    showToast('Tag « ' + t + ' » supprimé.');
+  }
+
+  function toggleTagManager(){
+    const p = document.getElementById('tag-manager');
+    const show = p.style.display === 'none';
+    p.style.display = show ? 'block' : 'none';
+    if(show) renderTagManager();
+  }
+
+  function renderTagManager(){
+    const box = document.getElementById('tag-manager-list');
+    if(!box) return;
+    const tags = allTags();
+    box.innerHTML = tags.length
+      ? tags.map(t => `<span class="manage-tag">${escapeHtml(t)}<button type="button" class="manage-tag-x" onclick="deleteTag('${t}')" title="Supprimer ce tag">×</button></span>`).join('')
+      : '<div class="hint">Aucun tag.</div>';
   }
 
   function toggleAddTag(t){
@@ -1084,11 +1138,13 @@
         if(parsed && typeof parsed === 'object' && !Array.isArray(parsed)){
           if(Array.isArray(parsed.recipes)) recipes = parsed.recipes;
           if(Array.isArray(parsed.appliedBatches)) appliedBatches = parsed.appliedBatches;
+          if(Array.isArray(parsed.tagList)) tagList = parsed.tagList;
         }else if(Array.isArray(parsed)){
           recipes = parsed;
         }
       }
     }catch(e){ /* champ illisible : on garde l'état courant */ }
+    renderTagManager();
     try{
       if(data.currentList){
         const p = JSON.parse(data.currentList);
@@ -1108,7 +1164,7 @@
 
   async function saveRecipes(){
     try{
-      await storageSetWithRetry(STORAGE_KEY_RECIPES, JSON.stringify({ recipes, appliedBatches }));
+      await storageSetWithRetry(STORAGE_KEY_RECIPES, JSON.stringify({ recipes, appliedBatches, tagList }));
     }catch(e){ console.error('save recipes failed', e); showToast("Sauvegarde impossible pour l'instant, ça reste en mémoire pour cette session."); }
   }
 
@@ -1307,6 +1363,7 @@
         }else if(parsed && typeof parsed === 'object'){
           recipes = parsed.recipes || [];
           appliedBatches = parsed.appliedBatches || [];
+          if(Array.isArray(parsed.tagList)) tagList = parsed.tagList;
         }
       }
     }catch(e){ recipes = []; appliedBatches = []; }
@@ -1387,9 +1444,11 @@
       }
     }catch(e){ weekPlan = []; }
 
+    ensureTagList();   // initialise la liste de tags de l'espace si elle n'existe pas encore
     renderRecipes();
     renderList();
     renderWeekPlan();
+    renderTagManager();
   }
 
   // ---------- tabs ----------
@@ -1561,10 +1620,12 @@
         steps: Array.isArray(rec.steps) ? rec.steps : [],
         tags: Array.isArray(rec.tags) ? rec.tags : [], selected: false
       });
+      // les tags des recettes importées rejoignent la liste de l'espace
+      (Array.isArray(rec.tags) ? rec.tags : []).forEach(t => { if(t && !tagList.includes(t)) tagList.push(t); });
       added++;
     });
     if(added > 0) saveRecipes();
-    renderRecipes(); renderWeekPlan();
+    renderRecipes(); renderWeekPlan(); renderTagManager();
     document.getElementById('import-code').value = '';
     showToast(added + ' importée(s)' + (skipped ? ', ' + skipped + ' déjà présente(s)' : '') + '.');
   }
