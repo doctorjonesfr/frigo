@@ -596,6 +596,22 @@
     color:var(--ink-soft);
   }
 
+  #space-overlay{
+    display:none;
+    position:fixed; inset:0; z-index:1000;
+    background:rgba(21,21,30,0.5);
+    align-items:center; justify-content:center; padding:24px;
+  }
+  #space-overlay.show{ display:flex; }
+  .space-card{
+    background:#fff; border-radius:16px; padding:24px;
+    max-width:360px; width:100%;
+    box-shadow:0 20px 50px -12px rgba(0,0,0,0.35);
+  }
+  .space-title{ font-family:'Pacifico',cursive; color:var(--pink); font-size:34px; margin-bottom:8px; }
+  .space-text{ font-size:15px; margin:0 0 12px; line-height:1.45; }
+  #space-input{ width:100%; }
+
   .toast{
     position:fixed;
     bottom:18px;left:50%;
@@ -636,6 +652,19 @@
 </style>
 </head>
 <body>
+
+<!-- Écran de 1re utilisation : choisir l'espace (affiché seulement si aucun espace mémorisé) -->
+<div id="space-overlay">
+  <div class="space-card">
+    <div class="space-title">Frigo</div>
+    <p class="space-text">Entre ton <b>code d'espace</b> pour retrouver tes recettes.</p>
+    <p class="space-text" style="color:var(--ink-soft);font-size:13px;">Tu ne l'as pas ? Ouvre le lien qu'on t'a envoyé : ton code se remplira tout seul.</p>
+    <input type="text" id="space-input" placeholder="ton code…" maxlength="24"
+      onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSpace();}">
+    <button class="btn btn-primary" onclick="confirmSpace()" style="width:100%;margin-top:10px;">Continuer</button>
+  </div>
+</div>
+
 <div id="app">
 
   <header>
@@ -760,6 +789,11 @@
         <span class="status" id="footer-status"></span>
       </div>
 
+      <div class="footer-row" style="justify-content:space-between;align-items:center;margin-top:18px;border-top:1px solid var(--line);padding-top:12px;">
+        <span class="status">Espace : <b id="space-name">—</b></span>
+        <button class="btn btn-ghost" onclick="changeSpace()" style="font-size:13px;">changer d'espace</button>
+      </div>
+
     </section>
 
   </main>
@@ -791,16 +825,53 @@
     messagingSenderId: "870121296199",
     appId: "1:870121296199:web:90c49237fdebcbee7c3c62"
   };
-  // Identifiant de l'espace partagé = ce qui suit le "#" dans l'URL, sinon "maison".
-  //   …/frigo/          -> "maison"  (toi + ta femme, données actuelles)
-  //   …/frigo/#maman    -> "maman"   (espace séparé, autres données)
-  // Nettoyé pour rester un identifiant de document Firestore valide.
-  const HOUSEHOLD_ID = (decodeURIComponent((location.hash || '').replace(/^#/, ''))
-    .trim().toLowerCase().replace(/[^a-z0-9_-]/g, '')) || 'maison';
+  // Identifiant de l'espace (document Firestore). RÉSOLU AU DÉMARRAGE (voir resolveSpace) :
+  //   1) le "#code" du lien s'il est présent (et on le MÉMORISE sur l'appareil),
+  //   2) sinon l'espace déjà mémorisé sur l'appareil (localStorage),
+  //   3) sinon "" -> petit écran de 1re utilisation pour saisir le code.
+  // Indispensable car l'ajout à l'écran d'accueil relance l'appli SANS le #code
+  // (le manifest start_url le supprime) : on ne peut donc pas se fier au # seul.
+  function sanitizeSpace(s){ return (s || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, ''); }
+  function resolveSpace(){
+    const fromHash = sanitizeSpace(decodeURIComponent((location.hash || '').replace(/^#/, '')));
+    if(fromHash){ try{ localStorage.setItem('frigo-space', fromHash); }catch(e){} return fromHash; }
+    let stored = ''; try{ stored = localStorage.getItem('frigo-space') || ''; }catch(e){}
+    return sanitizeSpace(stored); // '' si rien -> écran 1re utilisation
+  }
+  let HOUSEHOLD_ID = resolveSpace();
 
   // Version de l'appli (pour l'auto-mise à jour). À incrémenter à chaque déploiement,
   // en même temps que le fichier version.json à la racine.
-  const APP_VERSION = '2026-07-26-lotC';
+  const APP_VERSION = '2026-07-27-spaces';
+
+  // Écran de 1re utilisation : renvoie une promesse résolue quand l'utilisateur valide son code.
+  let _spaceResolve = null;
+  function askSpace(){
+    return new Promise(resolve => {
+      _spaceResolve = resolve;
+      const ov = document.getElementById('space-overlay');
+      ov.classList.add('show');
+      const inp = document.getElementById('space-input');
+      inp.value = '';
+      setTimeout(() => inp.focus(), 50);
+    });
+  }
+  function confirmSpace(){
+    const v = sanitizeSpace(document.getElementById('space-input').value);
+    if(!v){ if(typeof showToast === 'function') showToast('Entre un code (ex : maison, lolo, marion).'); return; }
+    try{ localStorage.setItem('frigo-space', v); }catch(e){}
+    document.getElementById('space-overlay').classList.remove('show');
+    if(_spaceResolve){ _spaceResolve(v); _spaceResolve = null; }
+  }
+  // Changer d'espace depuis l'appli (recharge sur le nouvel espace).
+  function changeSpace(){
+    const v = prompt('Ton code d\'espace :', HOUSEHOLD_ID);
+    if(v === null) return;
+    const s = sanitizeSpace(v);
+    if(!s) return;
+    try{ localStorage.setItem('frigo-space', s); }catch(e){}
+    location.replace(location.pathname); // recharge -> relit l'espace mémorisé
+  }
 </script>
 <script>
   // ---------- state ----------
@@ -1957,6 +2028,11 @@
   // _bootstrapping neutralise les échos temps réel pendant que loadAll applique les lots.
   (async () => {
     checkForUpdate(); // non bloquant
+    // Si aucun espace n'est déterminé (pas de #code ni de mémorisation), on demande le code
+    // avant de brancher le stockage. Indispensable car l'écran d'accueil perd le #code.
+    if(!HOUSEHOLD_ID){ HOUSEHOLD_ID = await askSpace(); }
+    const spaceEl = document.getElementById('space-name');
+    if(spaceEl) spaceEl.textContent = HOUSEHOLD_ID;
     try{ await initStorage(); }
     catch(e){ console.error('initStorage a échoué, repli sur le stockage local', e); }
     _bootstrapping = true;
