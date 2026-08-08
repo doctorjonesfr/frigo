@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B0603A"/>
+      <stop offset="1" stop-color="#8A4726"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- lune, symbole d'intimité et de nuit -->
+  <path d="M330 150a118 118 0 1 0 0 212 96 96 0 0 1 0-212z" fill="#F6F1E7" opacity="0.96"/>
+  <!-- plume / trait d'écriture -->
+  <path d="M188 350c58-14 96-52 118-104" fill="none" stroke="#F6F1E7" stroke-width="16" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="180" cy="356" r="13" fill="#F6F1E7" opacity="0.85"/>
+</svg>

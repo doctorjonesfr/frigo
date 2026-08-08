@@ -1,0 +1,17 @@
+{
+  "name": "Murmure — carnet intime",
+  "short_name": "Murmure",
+  "description": "Ton carnet intime : parle, il écrit, il t'aide.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F1E7",
+  "theme_color": "#F6F1E7",
+  "categories": ["lifestyle", "productivity"],
+  "lang": "fr",
+  "icons": [
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" },
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "maskable" }
+  ]
+}

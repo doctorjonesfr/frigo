@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0">
+<title>Murmure</title>
+<meta name="description" content="Ton carnet intime : parle, il écrit, il t'aide.">
+<meta name="theme-color" content="#F6F1E7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1713" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Murmure">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  /* Polices : chargées si le réseau est là, sinon repli système (fonctionne hors-ligne) */
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --bg:#F6F1E7;
+    --surface:#FFFDF8;
+    --surface-2:#F0E9DA;
+    --ink:#2E2A24;
+    --ink-soft:rgba(46,42,36,0.60);
+    --ink-faint:rgba(46,42,36,0.38);
+    --line:rgba(46,42,36,0.12);
+    --accent:#B0603A;
+    --accent-ink:#8A4726;
+    --gold:#B8892B;
+    --danger:#B0342B;
+    --shadow:0 6px 24px rgba(46,42,36,0.08);
+    --serif:'Fraunces',Georgia,'Times New Roman',serif;
+    --sans:'Inter',system-ui,-apple-system,sans-serif;
+  }
+  :root:not([data-theme="light"]){
+    @media (prefers-color-scheme: dark){
+      --bg:#17130F;
+      --surface:#221C16;
+      --surface-2:#2C251D;
+      --ink:#ECE3D3;
+      --ink-soft:rgba(236,227,211,0.62);
+      --ink-faint:rgba(236,227,211,0.40);
+      --line:rgba(236,227,211,0.14);
+      --accent:#D98A5B;
+      --accent-ink:#E7A277;
+      --gold:#D6AE5A;
+      --danger:#E5766B;
+      --shadow:0 6px 24px rgba(0,0,0,0.35);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#17130F;
+    --surface:#221C16;
+    --surface-2:#2C251D;
+    --ink:#ECE3D3;
+    --ink-soft:rgba(236,227,211,0.62);
+    --ink-faint:rgba(236,227,211,0.40);
+    --line:rgba(236,227,211,0.14);
+    --accent:#D98A5B;
+    --accent-ink:#E7A277;
+    --gold:#D6AE5A;
+    --danger:#E5766B;
+    --shadow:0 6px 24px rgba(0,0,0,0.35);
+  }
+
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);}
+  body{min-height:100vh;min-height:100dvh;display:flex;justify-content:center;line-height:1.5;-webkit-font-smoothing:antialiased;}
+
+  #app{
+    width:100%;max-width:520px;min-height:100vh;min-height:100dvh;
+    background:var(--bg);position:relative;display:flex;flex-direction:column;
+    padding-bottom:calc(78px + env(safe-area-inset-bottom));
+  }
+
+  header{
+    position:sticky;top:0;z-index:20;background:var(--bg);
+    padding:calc(18px + env(safe-area-inset-top)) 22px 12px 22px;
+    display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+    border-bottom:1px solid transparent;
+  }
+  header.scrolled{border-bottom-color:var(--line);}
+  .brand{display:flex;align-items:baseline;gap:10px;min-width:0;}
+  h1{font-family:var(--serif);font-weight:400;font-size:30px;margin:0;line-height:1;color:var(--ink);letter-spacing:.2px;}
+  .brand .tag{font-size:12px;color:var(--ink-faint);white-space:nowrap;}
+  .gear{
+    appearance:none;border:none;background:transparent;color:var(--ink-soft);
+    font-size:20px;padding:6px;cursor:pointer;border-radius:10px;line-height:1;
+  }
+  .gear:active{background:var(--surface-2);}
+
+  main{flex:1;padding:6px 18px 24px 18px;}
+  .view{display:none;animation:fade .28s ease;}
+  .view.active{display:block;}
+  @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  .greet{font-family:var(--serif);font-size:22px;margin:12px 4px 2px 4px;line-height:1.25;}
+  .greet .date{display:block;font-family:var(--sans);font-size:12.5px;color:var(--ink-faint);margin-top:4px;letter-spacing:.3px;text-transform:capitalize;}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow);}
+
+  .prompt{margin:16px 4px 14px 4px;padding:14px 16px;background:var(--surface-2);border-radius:16px;position:relative;}
+  .prompt .lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink);font-weight:600;margin-bottom:6px;}
+  .prompt .q{font-family:var(--serif);font-size:17px;line-height:1.35;color:var(--ink);}
+  .prompt .refresh{position:absolute;top:12px;right:12px;background:none;border:none;color:var(--ink-faint);font-size:16px;cursor:pointer;padding:2px;}
+  .prompt .refresh:active{color:var(--accent);}
+
+  .composer{margin-top:6px;}
+  textarea.write{
+    width:100%;min-height:180px;resize:none;border:1px solid var(--line);border-radius:18px;
+    background:var(--surface);color:var(--ink);font-family:var(--serif);font-size:18px;line-height:1.6;
+    padding:18px;box-shadow:var(--shadow);outline:none;transition:border-color .2s;
+  }
+  textarea.write:focus{border-color:var(--accent);}
+  textarea.write::placeholder{color:var(--ink-faint);}
+
+  .tools{display:flex;align-items:center;gap:10px;margin:12px 2px;flex-wrap:wrap;}
+  .mic{
+    display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);
+    color:var(--ink);border-radius:999px;padding:9px 16px;font-size:14px;font-weight:500;cursor:pointer;
+  }
+  .mic.rec{background:var(--accent);color:#fff;border-color:var(--accent);animation:pulse 1.4s infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(176,96,58,.4);}50%{box-shadow:0 0 0 8px rgba(176,96,58,0);}}
+  .hint{font-size:12px;color:var(--ink-faint);flex:1;min-width:120px;}
+
+  .moods{display:flex;gap:8px;margin:6px 2px 4px 2px;flex-wrap:wrap;}
+  .mood{font-size:22px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);
+    display:grid;place-items:center;cursor:pointer;transition:transform .12s,border-color .12s;filter:grayscale(.15);opacity:.75;}
+  .mood.sel{border-color:var(--accent);transform:scale(1.08);filter:none;opacity:1;background:var(--surface-2);}
+
+  .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+  .btn{
+    appearance:none;border:none;border-radius:14px;padding:14px 18px;font-size:15px;font-weight:600;
+    font-family:var(--sans);cursor:pointer;flex:1;min-width:120px;transition:transform .1s,opacity .2s;
+  }
+  .btn:active{transform:scale(.98);}
+  .btn[disabled]{opacity:.5;cursor:default;}
+  .btn.primary{background:var(--accent);color:#fff;}
+  .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line);flex:none;}
+  .btn.ai{background:var(--surface-2);color:var(--accent-ink);border:1px solid var(--line);}
+  .btn.sm{padding:9px 14px;font-size:13px;flex:none;min-width:0;}
+
+  .ai-out{margin-top:14px;padding:16px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line);display:none;}
+  .ai-out.show{display:block;animation:fade .3s ease;}
+  .ai-out .who{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-ink);font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:8px;}
+  .ai-out .body{font-family:var(--serif);font-size:16px;line-height:1.55;white-space:pre-wrap;}
+  .ai-out .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;}
+
+  /* Journal */
+  .search{width:100%;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);
+    font-size:15px;padding:12px 14px;outline:none;font-family:var(--sans);margin:6px 0 12px;}
+  .search:focus{border-color:var(--accent);}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px;scrollbar-width:none;}
+  .chips::-webkit-scrollbar{display:none;}
+  .chip{white-space:nowrap;border:1px solid var(--line);background:var(--surface);color:var(--ink-soft);
+    border-radius:999px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;}
+  .chip.sel{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+
+  .daygroup{margin-top:16px;}
+  .dayhead{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);font-weight:600;margin:0 4px 8px;}
+  .entry{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;cursor:pointer;box-shadow:var(--shadow);}
+  .entry:active{background:var(--surface-2);}
+  .entry .meta{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .entry .time{font-size:12px;color:var(--ink-faint);}
+  .entry .m-emoji{font-size:15px;}
+  .entry .fav{margin-left:auto;font-size:15px;color:var(--gold);}
+  .entry .excerpt{font-family:var(--serif);font-size:15.5px;line-height:1.5;color:var(--ink);
+    display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;}
+  .entry .tags{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;}
+  .tagpill{font-size:11px;color:var(--accent-ink);background:var(--surface-2);border-radius:999px;padding:3px 9px;}
+
+  .empty{text-align:center;color:var(--ink-faint);padding:48px 24px;}
+  .empty .big{font-size:34px;margin-bottom:10px;}
+  .empty .t{font-family:var(--serif);font-size:18px;color:var(--ink-soft);}
+
+  /* Réglages */
+  .set-sec{margin:18px 0;}
+  .set-sec h3{font-family:var(--serif);font-weight:500;font-size:17px;margin:0 4px 10px;}
+  .set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:var(--surface);
+    border:1px solid var(--line);border-radius:14px;margin-bottom:8px;}
+  .set-row .l{font-size:14.5px;}
+  .set-row .s{font-size:12px;color:var(--ink-faint);margin-top:2px;}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;}
+  .seg button{border:none;background:var(--surface);color:var(--ink-soft);font-size:13px;padding:8px 12px;cursor:pointer;font-family:var(--sans);}
+  .seg button.on{background:var(--ink);color:var(--bg);}
+  .field{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);
+    font-size:14px;padding:12px;outline:none;font-family:var(--sans);}
+  .field:focus{border-color:var(--accent);}
+  select.field{appearance:none;}
+  .note{font-size:12px;color:var(--ink-faint);margin:8px 4px 0;line-height:1.5;}
+  .status{font-size:12.5px;margin:8px 4px 0;font-weight:500;}
+  .status.ok{color:var(--gold);}
+  .status.err{color:var(--danger);}
+
+  /* Nav */
+  nav{
+    position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;justify-content:center;
+    background:var(--bg);border-top:1px solid var(--line);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  nav .inner{width:100%;max-width:520px;display:flex;}
+  nav button{flex:1;background:none;border:none;padding:11px 0 9px;cursor:pointer;color:var(--ink-faint);
+    display:flex;flex-direction:column;align-items:center;gap:3px;font-family:var(--sans);}
+  nav button .ic{font-size:21px;line-height:1;}
+  nav button .lb{font-size:11px;font-weight:500;}
+  nav button.on{color:var(--accent);}
+
+  /* Detail overlay */
+  .overlay{position:fixed;inset:0;z-index:50;background:rgba(20,16,12,.45);display:none;justify-content:center;align-items:flex-end;}
+  .overlay.show{display:flex;animation:fade .2s ease;}
+  .sheet{width:100%;max-width:520px;max-height:92vh;background:var(--bg);border-radius:22px 22px 0 0;
+    display:flex;flex-direction:column;animation:slideup .3s cubic-bezier(.2,.8,.2,1);}
+  @keyframes slideup{from{transform:translateY(30px);}to{transform:none;}}
+  .sheet-head{display:flex;align-items:center;gap:10px;padding:16px 18px 8px;}
+  .sheet-head .h-time{font-size:12px;color:var(--ink-faint);flex:1;}
+  .sheet-head button{background:none;border:none;font-size:20px;cursor:pointer;color:var(--ink-soft);padding:4px;border-radius:8px;}
+  .sheet-body{overflow-y:auto;padding:4px 18px 20px;}
+  .detail-text{width:100%;border:none;background:transparent;color:var(--ink);font-family:var(--serif);
+    font-size:18px;line-height:1.65;outline:none;resize:none;min-height:120px;padding:0;}
+  .detail-tags-in{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);
+    font-size:13px;padding:10px 12px;outline:none;margin-top:14px;font-family:var(--sans);}
+  .sheet-foot{display:flex;gap:8px;padding:12px 18px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line);}
+
+  .toast{position:fixed;bottom:calc(90px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:999px;font-size:13.5px;font-weight:500;
+    z-index:60;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;box-shadow:var(--shadow);white-space:nowrap;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;
+    border-radius:50%;animation:spin .7s linear infinite;vertical-align:-1px;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hdr">
+    <div class="brand">
+      <h1>Murmure</h1>
+      <span class="tag">parle, il écrit</span>
+    </div>
+    <button class="gear" onclick="go('reglages')" aria-label="Réglages">⚙︎</button>
+  </header>
+
+  <main>
+    <!-- ÉCRIRE -->
+    <section class="view active" id="v-ecrire">
+      <div class="greet" id="greet">Bonjour<span class="date" id="greetDate"></span></div>
+
+      <div class="prompt">
+        <div class="lbl">Une inspiration</div>
+        <button class="refresh" onclick="nextPrompt()" aria-label="Autre inspiration">↻</button>
+        <div class="q" id="promptText"></div>
+      </div>
+
+      <div class="composer">
+        <textarea class="write" id="draft" placeholder="Dis ce qui te traverse aujourd'hui…&#10;&#10;Avec WhisperFlow (ou le micro ci-dessous), tu peux simplement parler — le texte s'écrit ici."></textarea>
+
+        <div class="tools">
+          <button class="mic" id="micBtn" onclick="toggleMic()"><span id="micIc">🎙️</span><span id="micTxt">Dicter</span></button>
+          <span class="hint" id="micHint">Astuce : WhisperFlow tape ta voix dans n'importe quel champ.</span>
+        </div>
+
+        <div class="moods" id="moodRow"></div>
+
+        <div class="actions">
+          <button class="btn primary" onclick="saveDraft()">Enregistrer</button>
+        </div>
+        <div class="actions" id="aiActions" style="display:none;">
+          <button class="btn ai sm" onclick="aiPolish()">✨ Mettre au propre</button>
+          <button class="btn ai sm" onclick="aiReflect()">💬 M'aider à réfléchir</button>
+        </div>
+
+        <div class="ai-out" id="aiOut">
+          <div class="who" id="aiWho">Murmure</div>
+          <div class="body" id="aiBody"></div>
+          <div class="row" id="aiRow"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- JOURNAL -->
+    <section class="view" id="v-journal">
+      <input class="search" id="search" type="search" placeholder="Rechercher dans mes pages…" oninput="renderJournal()">
+      <div class="chips" id="chips"></div>
+      <div id="weekBox"></div>
+      <div id="journalList"></div>
+    </section>
+
+    <!-- RÉGLAGES -->
+    <section class="view" id="v-reglages">
+      <div class="set-sec">
+        <h3>Apparence</h3>
+        <div class="set-row">
+          <div><div class="l">Thème</div></div>
+          <div class="seg" id="themeSeg">
+            <button data-t="auto">Auto</button>
+            <button data-t="light">Clair</button>
+            <button data-t="dark">Sombre</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="set-sec">
+        <h3>Aide à l'écriture (IA)</h3>
+        <p class="note">Optionnel. Avec une clé, Murmure peut mettre tes pensées au propre, te poser une question douce, et résumer ta semaine. La clé reste <b>sur ce téléphone uniquement</b>, jamais envoyée ailleurs qu'à Anthropic.</p>
+        <div class="set-row" style="flex-direction:column;align-items:stretch;gap:10px;">
+          <div>
+            <div class="l" style="margin-bottom:8px;">Clé API Anthropic</div>
+            <input class="field" id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </div>
+          <div>
+            <div class="l" style="margin-bottom:8px;">Modèle</div>
+            <select class="field" id="model">
+              <option value="claude-opus-5">Claude Opus 5 — le plus fin</option>
+              <option value="claude-sonnet-5">Claude Sonnet 5 — équilibré</option>
+              <option value="claude-haiku-4-5">Claude Haiku 4.5 — le plus économique</option>
+            </select>
+          </div>
+          <div class="actions" style="margin-top:0;">
+            <button class="btn primary sm" style="flex:1;" onclick="saveAI()">Enregistrer</button>
+            <button class="btn ghost sm" onclick="testAI()">Tester</button>
+          </div>
+          <div class="status" id="aiStatus"></div>
+        </div>
+        <p class="note">Pas de clé ? Tu peux en créer une sur console.anthropic.com. Murmure fonctionne très bien sans — l'IA n'est qu'un plus.</p>
+      </div>
+
+      <div class="set-sec">
+        <h3>Mes données</h3>
+        <p class="note">Tout est stocké localement sur ton téléphone. Pense à exporter de temps en temps pour ne rien perdre.</p>
+        <div class="set-row">
+          <div><div class="l">Exporter</div><div class="s" id="entryCount"></div></div>
+          <button class="btn ghost sm" onclick="exportData()">Télécharger</button>
+        </div>
+        <div class="set-row">
+          <div><div class="l">Importer</div><div class="s">Restaurer un fichier .json</div></div>
+          <button class="btn ghost sm" onclick="document.getElementById('importFile').click()">Choisir</button>
+          <input type="file" id="importFile" accept="application/json,.json" style="display:none" onchange="importData(event)">
+        </div>
+        <div class="set-row">
+          <div><div class="l" style="color:var(--danger)">Tout effacer</div><div class="s">Irréversible</div></div>
+          <button class="btn ghost sm" style="color:var(--danger)" onclick="clearAll()">Effacer</button>
+        </div>
+      </div>
+
+      <p class="note" style="text-align:center;margin-top:24px;">Murmure · <span id="ver"></span> · fait avec soin</p>
+    </section>
+  </main>
+
+  <nav>
+    <div class="inner">
+      <button id="nav-ecrire" class="on" onclick="go('ecrire')"><span class="ic">✍️</span><span class="lb">Écrire</span></button>
+      <button id="nav-journal" onclick="go('journal')"><span class="ic">📖</span><span class="lb">Journal</span></button>
+      <button id="nav-reglages" onclick="go('reglages')"><span class="ic">⚙️</span><span class="lb">Réglages</span></button>
+    </div>
+  </nav>
+</div>
+
+<!-- Détail / édition -->
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeDetail()">
+  <div class="sheet">
+    <div class="sheet-head">
+      <span class="h-time" id="dTime"></span>
+      <button id="dFav" onclick="toggleFav()" aria-label="Favori">☆</button>
+      <button onclick="closeDetail()" aria-label="Fermer">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="moods" id="dMoodRow" style="margin-bottom:10px;"></div>
+      <textarea class="detail-text" id="dText"></textarea>
+      <input class="detail-tags-in" id="dTags" placeholder="Étiquettes, séparées par des virgules">
+    </div>
+    <div class="sheet-foot">
+      <button class="btn ghost sm" style="color:var(--danger);flex:1;" onclick="deleteEntry()">Supprimer</button>
+      <button class="btn primary sm" style="flex:2;" onclick="saveDetail()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const VERSION = "2026-08-08";
+const K_ENTRIES="murmure_entries", K_SET="murmure_settings";
+const MOODS=[["😌","Serein"],["😊","Heureux"],["😐","Neutre"],["😔","Triste"],["😣","Tendu"],["😡","En colère"],["🥰","Aimant"],["🤔","Songeur"]];
+const PROMPTS=[
+  "Qu'est-ce qui t'a traversé l'esprit aujourd'hui ?",
+  "Pour quoi ressens-tu de la gratitude, là, maintenant ?",
+  "Qu'est-ce qui t'a coûté aujourd'hui, et pourquoi ?",
+  "Décris un moment où tu t'es senti vraiment toi.",
+  "Qu'est-ce que tu évites de te dire en ce moment ?",
+  "Si aujourd'hui avait une couleur, laquelle, et pourquoi ?",
+  "Qu'est-ce qui a été plus léger que tu ne le craignais ?",
+  "À qui as-tu pensé aujourd'hui ? Qu'aurais-tu voulu lui dire ?",
+  "Qu'est-ce que ton corps essaie de te dire ?",
+  "Quelle petite chose voudrais-tu ne pas oublier de cette journée ?",
+  "De quoi as-tu besoin, vraiment, ce soir ?",
+  "Qu'est-ce qui a changé en toi ces derniers temps ?",
+  "Quelle pensée revient sans cesse en ce moment ?",
+  "Qu'est-ce qui t'a fait sourire, même une seconde ?",
+  "Que dirais-tu à la personne que tu étais il y a un an ?"
+];
+
+let entries=[], settings={}, filter="all", detailId=null, promptIdx=0, recognizing=false, recognition=null;
+
+/* ---------- Stockage ---------- */
+function load(){
+  try{entries=JSON.parse(localStorage.getItem(K_ENTRIES))||[];}catch(e){entries=[];}
+  try{settings=JSON.parse(localStorage.getItem(K_SET))||{};}catch(e){settings={};}
+  if(!settings.theme)settings.theme="auto";
+  if(!settings.model)settings.model="claude-opus-5";
+}
+function saveEntries(){try{localStorage.setItem(K_ENTRIES,JSON.stringify(entries));}catch(e){toast("Mémoire pleine ?");}}
+function saveSettings(){try{localStorage.setItem(K_SET,JSON.stringify(settings));}catch(e){}}
+
+/* ---------- Navigation ---------- */
+function go(view){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('v-'+view).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));
+  const nb=document.getElementById('nav-'+view); if(nb)nb.classList.add('on');
+  window.scrollTo(0,0);
+  if(view==='journal')renderJournal();
+  if(view==='reglages')renderSettings();
+}
+
+/* ---------- Écrire ---------- */
+function greetText(){
+  const h=new Date().getHours();
+  if(h<5)return "Bonne nuit"; if(h<12)return "Bonjour"; if(h<18)return "Bel après-midi"; return "Bonsoir";
+}
+function fmtLongDate(d){
+  return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+}
+function renderCompose(){
+  document.getElementById('greet').childNodes[0].nodeValue=greetText();
+  document.getElementById('greetDate').textContent=fmtLongDate(new Date());
+  document.getElementById('promptText').textContent=PROMPTS[promptIdx];
+  // humeurs
+  const mr=document.getElementById('moodRow'); mr.innerHTML='';
+  MOODS.forEach(([e,label])=>{
+    const b=document.createElement('button');
+    b.className='mood'; b.textContent=e; b.title=label; b.dataset.m=e;
+    b.onclick=()=>{document.querySelectorAll('#moodRow .mood').forEach(x=>x.classList.remove('sel'));
+      if(currentMood===e){currentMood="";}else{currentMood=e;b.classList.add('sel');}};
+    mr.appendChild(b);
+  });
+  document.getElementById('aiActions').style.display=settings.apiKey?'flex':'none';
+}
+let currentMood="";
+function nextPrompt(){promptIdx=(promptIdx+1)%PROMPTS.length;document.getElementById('promptText').textContent=PROMPTS[promptIdx];}
+
+function saveDraft(){
+  const t=document.getElementById('draft').value.trim();
+  if(!t){toast("Écris ou dicte quelque chose d'abord");return;}
+  const now=new Date().toISOString();
+  entries.unshift({id:'e'+Date.now()+Math.random().toString(36).slice(2,6),created:now,updated:now,text:t,mood:currentMood,tags:[],fav:false});
+  saveEntries();
+  document.getElementById('draft').value=''; currentMood="";
+  document.querySelectorAll('#moodRow .mood').forEach(x=>x.classList.remove('sel'));
+  hideAI(); if(recognizing)toggleMic();
+  toast("Page enregistrée ✓");
+}
+
+/* ---------- Dictée (Web Speech, complément de WhisperFlow) ---------- */
+function toggleMic(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast("Ce navigateur ne gère pas le micro — utilise WhisperFlow");return;}
+  if(recognizing){recognition&&recognition.stop();return;}
+  recognition=new SR();
+  recognition.lang='fr-FR'; recognition.continuous=true; recognition.interimResults=true;
+  let base=document.getElementById('draft').value;
+  recognition.onstart=()=>{recognizing=true;setMic(true);};
+  recognition.onerror=(e)=>{if(e.error!=='aborted'&&e.error!=='no-speech')toast("Micro : "+e.error);};
+  recognition.onend=()=>{recognizing=false;setMic(false);};
+  recognition.onresult=(ev)=>{
+    let fin='',interim='';
+    for(let i=ev.resultIndex;i<ev.results.length;i++){
+      const tr=ev.results[i][0].transcript;
+      if(ev.results[i].isFinal)fin+=tr; else interim+=tr;
+    }
+    if(fin){base=(base?base+' ':'')+fin.trim();}
+    const ta=document.getElementById('draft');
+    ta.value=base+(interim?(base?' ':'')+interim:'');
+    ta.scrollTop=ta.scrollHeight;
+  };
+  try{recognition.start();}catch(e){}
+}
+function setMic(on){
+  const b=document.getElementById('micBtn');
+  b.classList.toggle('rec',on);
+  document.getElementById('micTxt').textContent=on?'À l’écoute…':'Dicter';
+  document.getElementById('micIc').textContent=on?'⏹️':'🎙️';
+}
+
+/* ---------- IA ---------- */
+async function callClaude(system,userText,maxTokens){
+  if(!settings.apiKey){throw new Error("Ajoute d'abord ta clé API dans les Réglages.");}
+  const res=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{
+      'content-type':'application/json',
+      'x-api-key':settings.apiKey,
+      'anthropic-version':'2023-06-01',
+      'anthropic-dangerous-direct-browser-access':'true'
+    },
+    body:JSON.stringify({model:settings.model||'claude-opus-5',max_tokens:maxTokens||1024,system:system,messages:[{role:'user',content:userText}]})
+  });
+  if(!res.ok){
+    let msg='Erreur '+res.status;
+    try{const j=await res.json();if(j.error&&j.error.message)msg=j.error.message;}catch(e){}
+    if(res.status===401)msg="Clé API invalide.";
+    if(res.status===429)msg="Trop de requêtes, réessaie dans un instant.";
+    throw new Error(msg);
+  }
+  const data=await res.json();
+  return (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+}
+function showAI(who,busy){
+  const o=document.getElementById('aiOut');
+  document.getElementById('aiWho').textContent=who;
+  document.getElementById('aiRow').innerHTML='';
+  document.getElementById('aiBody').innerHTML=busy?'<span class="spin"></span> un instant…':'';
+  o.classList.add('show'); o.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function hideAI(){document.getElementById('aiOut').classList.remove('show');}
+
+async function aiPolish(){
+  const t=document.getElementById('draft').value.trim();
+  if(!t){toast("Dicte ou écris d'abord");return;}
+  showAI("Version au propre",true);
+  try{
+    const out=await callClaude(
+      "Tu es un scribe bienveillant. On te donne une pensée dictée à voix haute, souvent décousue, avec des répétitions et des hésitations. Réécris-la dans un français clair et fluide, à la première personne, en gardant fidèlement la voix, le ton et les émotions de la personne. N'ajoute rien qui n'a pas été dit, n'invente aucun fait. Ne juge pas, ne moralise pas, ne conseille pas. Rends simplement le texte plus lisible et posé. Réponds uniquement avec le texte réécrit, sans aucun préambule.",
+      t, 1024);
+    document.getElementById('aiBody').textContent=out;
+    const row=document.getElementById('aiRow');
+    const b1=document.createElement('button');b1.className='btn ai sm';b1.textContent='Remplacer mon texte';
+    b1.onclick=()=>{document.getElementById('draft').value=out;hideAI();toast("Texte mis au propre");};
+    const b2=document.createElement('button');b2.className='btn ghost sm';b2.textContent='Garder tel quel';
+    b2.onclick=hideAI;
+    row.appendChild(b1);row.appendChild(b2);
+  }catch(e){document.getElementById('aiBody').textContent="⚠️ "+e.message;}
+}
+async function aiReflect(){
+  const t=document.getElementById('draft').value.trim();
+  if(!t){toast("Dicte ou écris d'abord");return;}
+  showAI("Murmure te répond",true);
+  try{
+    const out=await callClaude(
+      "Tu es un compagnon d'écriture chaleureux et attentif, pas un thérapeute. On te partage une page de journal intime. Réponds en français, avec douceur, en 3 à 5 phrases maximum : reflète avec tact ce que tu perçois, puis pose UNE seule question ouverte et bienveillante pour aider la personne à approfondir. Pas de conseils, pas de listes, pas de jugements, pas de diagnostics. Reste humble, sobre et humain.",
+      t, 512);
+    document.getElementById('aiBody').textContent=out;
+  }catch(e){document.getElementById('aiBody').textContent="⚠️ "+e.message;}
+}
+
+/* ---------- Journal ---------- */
+function renderJournal(){
+  // chips
+  const chipDefs=[["all","Tout"],["fav","★ Favoris"]];
+  const c=document.getElementById('chips');c.innerHTML='';
+  chipDefs.forEach(([k,l])=>{
+    const b=document.createElement('button');b.className='chip'+(filter===k?' sel':'');b.textContent=l;
+    b.onclick=()=>{filter=k;renderJournal();};c.appendChild(b);
+  });
+  // recherche
+  const q=(document.getElementById('search').value||'').toLowerCase().trim();
+  let list=entries.filter(e=>{
+    if(filter==='fav'&&!e.fav)return false;
+    if(q){const hay=(e.text+' '+(e.tags||[]).join(' ')).toLowerCase();if(!hay.includes(q))return false;}
+    return true;
+  });
+  // résumé semaine
+  const wb=document.getElementById('weekBox');wb.innerHTML='';
+  if(settings.apiKey&&filter==='all'&&!q&&entries.length>=2){
+    const b=document.createElement('button');b.className='btn ai sm';b.style.width='100%';b.style.marginBottom='6px';
+    b.textContent='🗓️ Résumé de ma semaine';b.onclick=aiWeek;wb.appendChild(b);
+    const box=document.createElement('div');box.id='weekOut';box.className='ai-out';wb.appendChild(box);
+  }
+  const jl=document.getElementById('journalList');jl.innerHTML='';
+  if(!list.length){
+    jl.innerHTML='<div class="empty"><div class="big">🕊️</div><div class="t">'+
+      (entries.length? 'Rien ne correspond à ta recherche.' : 'Ton carnet est encore vierge.<br>Va écrire ta première page.')+'</div></div>';
+    return;
+  }
+  // grouper par jour
+  const groups={};
+  list.forEach(e=>{const d=new Date(e.created);const key=d.toDateString();(groups[key]=groups[key]||[]).push(e);});
+  Object.keys(groups).forEach(key=>{
+    const g=document.createElement('div');g.className='daygroup';
+    const h=document.createElement('div');h.className='dayhead';h.textContent=dayLabel(new Date(key));g.appendChild(h);
+    groups[key].forEach(e=>g.appendChild(entryCard(e)));
+    jl.appendChild(g);
+  });
+}
+function dayLabel(d){
+  const today=new Date();today.setHours(0,0,0,0);
+  const dd=new Date(d);dd.setHours(0,0,0,0);
+  const diff=Math.round((today-dd)/86400000);
+  if(diff===0)return "Aujourd'hui";
+  if(diff===1)return "Hier";
+  if(diff<7)return d.toLocaleDateString('fr-FR',{weekday:'long'});
+  return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+}
+function entryCard(e){
+  const c=document.createElement('div');c.className='entry';c.onclick=()=>openDetail(e.id);
+  const t=new Date(e.created).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  let html='<div class="meta">'+(e.mood?'<span class="m-emoji">'+e.mood+'</span>':'')+
+    '<span class="time">'+t+'</span>'+(e.fav?'<span class="fav">★</span>':'')+'</div>';
+  html+='<div class="excerpt">'+escapeHtml(e.text)+'</div>';
+  if(e.tags&&e.tags.length){html+='<div class="tags">'+e.tags.map(x=>'<span class="tagpill">'+escapeHtml(x)+'</span>').join('')+'</div>';}
+  c.innerHTML=html;return c;
+}
+async function aiWeek(){
+  const box=document.getElementById('weekOut');if(!box)return;
+  box.classList.add('show');box.innerHTML='<div class="who">Ta semaine</div><div class="body"><span class="spin"></span> lecture de tes pages…</div>';
+  const cutoff=Date.now()-7*86400000;
+  const recent=entries.filter(e=>new Date(e.created).getTime()>=cutoff);
+  const src=(recent.length?recent:entries.slice(0,10)).map(e=>{
+    return new Date(e.created).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})+
+      (e.mood?' ('+e.mood+')':'')+" :\n"+e.text;
+  }).join("\n\n———\n\n");
+  try{
+    const out=await callClaude(
+      "Tu es un observateur doux et bienveillant. On te donne plusieurs entrées de journal intime des derniers jours. Fais une courte synthèse en français (un seul paragraphe), en t'adressant à la personne avec 'tu', qui dégage les thèmes récurrents, les émotions dominantes et une éventuelle évolution, sans jamais juger ni diagnostiquer. Termine par une phrase d'encouragement sincère et sobre.",
+      src, 700);
+    box.innerHTML='<div class="who">Ta semaine</div><div class="body">'+escapeHtml(out)+'</div>';
+  }catch(e){box.innerHTML='<div class="who">Ta semaine</div><div class="body">⚠️ '+escapeHtml(e.message)+'</div>';}
+}
+
+/* ---------- Détail ---------- */
+let detailMood="";
+function openDetail(id){
+  const e=entries.find(x=>x.id===id);if(!e)return;detailId=id;detailMood=e.mood||"";
+  document.getElementById('dTime').textContent=new Date(e.created).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+  document.getElementById('dText').value=e.text;
+  document.getElementById('dTags').value=(e.tags||[]).join(', ');
+  document.getElementById('dFav').textContent=e.fav?'★':'☆';
+  document.getElementById('dFav').style.color=e.fav?'var(--gold)':'var(--ink-soft)';
+  const mr=document.getElementById('dMoodRow');mr.innerHTML='';
+  MOODS.forEach(([em,label])=>{
+    const b=document.createElement('button');b.className='mood'+(detailMood===em?' sel':'');b.textContent=em;b.title=label;
+    b.onclick=()=>{document.querySelectorAll('#dMoodRow .mood').forEach(x=>x.classList.remove('sel'));
+      if(detailMood===em){detailMood="";}else{detailMood=em;b.classList.add('sel');}};
+    mr.appendChild(b);
+  });
+  const ta=document.getElementById('dText');setTimeout(()=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';},30);
+  document.getElementById('overlay').classList.add('show');
+}
+function closeDetail(){document.getElementById('overlay').classList.remove('show');detailId=null;}
+function saveDetail(){
+  const e=entries.find(x=>x.id===detailId);if(!e)return;
+  const t=document.getElementById('dText').value.trim();
+  if(!t){toast("Le texte est vide");return;}
+  e.text=t;e.mood=detailMood;
+  e.tags=document.getElementById('dTags').value.split(',').map(s=>s.trim()).filter(Boolean);
+  e.updated=new Date().toISOString();
+  saveEntries();closeDetail();renderJournal();toast("Modifié ✓");
+}
+function toggleFav(){
+  const e=entries.find(x=>x.id===detailId);if(!e)return;e.fav=!e.fav;saveEntries();
+  document.getElementById('dFav').textContent=e.fav?'★':'☆';
+  document.getElementById('dFav').style.color=e.fav?'var(--gold)':'var(--ink-soft)';
+}
+function deleteEntry(){
+  if(!confirm("Supprimer cette page ? C'est définitif."))return;
+  entries=entries.filter(x=>x.id!==detailId);saveEntries();closeDetail();renderJournal();toast("Page supprimée");
+}
+
+/* ---------- Réglages ---------- */
+function renderSettings(){
+  document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===settings.theme));
+  document.getElementById('apiKey').value=settings.apiKey||'';
+  document.getElementById('model').value=settings.model||'claude-opus-5';
+  document.getElementById('entryCount').textContent=entries.length+' page'+(entries.length>1?'s':'');
+  document.getElementById('ver').textContent=VERSION;
+  document.getElementById('aiStatus').textContent='';
+}
+function applyTheme(){
+  if(settings.theme==='auto')document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme',settings.theme);
+}
+function saveAI(){
+  settings.apiKey=document.getElementById('apiKey').value.trim();
+  settings.model=document.getElementById('model').value;
+  saveSettings();renderCompose();
+  const s=document.getElementById('aiStatus');s.className='status ok';s.textContent=settings.apiKey?'Enregistré ✓ L’aide IA est activée.':'Enregistré. (Aucune clé — IA désactivée.)';
+}
+async function testAI(){
+  const s=document.getElementById('aiStatus');
+  const k=document.getElementById('apiKey').value.trim();
+  if(!k){s.className='status err';s.textContent='Entre une clé d’abord.';return;}
+  settings.apiKey=k;settings.model=document.getElementById('model').value;saveSettings();renderCompose();
+  s.className='status';s.innerHTML='<span class="spin"></span> test en cours…';
+  try{await callClaude("Réponds uniquement le mot: ok","Dis ok",16);s.className='status ok';s.textContent='Connexion réussie ✓';}
+  catch(e){s.className='status err';s.textContent='⚠️ '+e.message;}
+}
+function exportData(){
+  const blob=new Blob([JSON.stringify({app:'murmure',version:VERSION,exported:new Date().toISOString(),entries:entries},null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  a.href=url;a.download='murmure-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);toast("Exporté ✓");
+}
+function importData(ev){
+  const f=ev.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const data=JSON.parse(r.result);
+      const imp=Array.isArray(data)?data:data.entries;
+      if(!Array.isArray(imp))throw 0;
+      const ids=new Set(entries.map(e=>e.id));
+      let added=0;
+      imp.forEach(e=>{if(e&&e.text&&!ids.has(e.id)){entries.push(e);added++;}});
+      entries.sort((a,b)=>new Date(b.created)-new Date(a.created));
+      saveEntries();renderSettings();toast(added+' page'+(added>1?'s':'')+' importée'+(added>1?'s':''));
+    }catch(e){toast("Fichier illisible");}
+  };
+  r.readAsText(f);ev.target.value='';
+}
+function clearAll(){
+  if(!confirm("Effacer TOUTES tes pages ? Cette action est irréversible. Pense à exporter avant."))return;
+  if(!confirm("Vraiment tout supprimer ?"))return;
+  entries=[];saveEntries();renderSettings();renderJournal();toast("Tout a été effacé");
+}
+
+/* ---------- Utilitaires ---------- */
+function escapeHtml(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+let toastT=null;
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200);}
+
+// auto-grow zone d'écriture + détail
+document.getElementById('draft').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.max(180,this.scrollHeight)+'px';});
+document.getElementById('dText').addEventListener('input',function(){this.style.height='auto';this.style.height=this.scrollHeight+'px';});
+// ombre entête au défilement
+window.addEventListener('scroll',()=>{document.getElementById('hdr').classList.toggle('scrolled',window.scrollY>4);});
+
+// thème segment
+document.querySelectorAll('#themeSeg button').forEach(b=>{
+  b.onclick=()=>{settings.theme=b.dataset.t;saveSettings();applyTheme();renderSettings();};
+});
+
+// service worker (hors-ligne)
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+
+/* ---------- Démarrage ---------- */
+promptIdx=Math.floor(Math.random()*PROMPTS.length);
+load();applyTheme();renderCompose();
+</script>
+</body>
+</html>
